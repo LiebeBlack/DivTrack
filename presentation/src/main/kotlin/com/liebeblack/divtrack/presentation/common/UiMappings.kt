@@ -2,7 +2,6 @@ package com.liebeblack.divtrack.presentation.common
 
 import androidx.annotation.StringRes
 import com.liebeblack.divtrack.core.common.error.DataError
-import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
 import com.liebeblack.divtrack.domain.model.TrendDirection
@@ -24,12 +23,6 @@ fun ThemeMode.labelRes(): Int = when (this) {
     ThemeMode.SYSTEM -> R.string.theme_system
     ThemeMode.LIGHT -> R.string.theme_light
     ThemeMode.DARK -> R.string.theme_dark
-}
-
-@StringRes
-fun AppearanceDensity.labelRes(): Int = when (this) {
-    AppearanceDensity.COMFORTABLE -> R.string.beta_density_comfortable
-    AppearanceDensity.COMPACT -> R.string.beta_density_compact
 }
 
 @StringRes

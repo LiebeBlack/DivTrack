@@ -58,7 +58,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.presentation.R
-import com.liebeblack.divtrack.presentation.beta.BetaCalculatorScreen
 import com.liebeblack.divtrack.presentation.common.CollectEffects
 import com.liebeblack.divtrack.presentation.common.TopSnackbarHost
 import com.liebeblack.divtrack.presentation.common.asString
@@ -67,7 +66,6 @@ import com.liebeblack.divtrack.presentation.common.labelRes
 import com.liebeblack.divtrack.presentation.components.AmountField
 import com.liebeblack.divtrack.presentation.components.SegmentedSelector
 import com.liebeblack.divtrack.presentation.theme.DivTrackThemeTokens
-import com.liebeblack.divtrack.presentation.theme.LocalBetaAppearance
 import com.liebeblack.divtrack.presentation.theme.Spacing
 import com.liebeblack.divtrack.presentation.theme.tabular
 
@@ -107,19 +105,11 @@ fun CalculatorRoute(viewModel: CalculatorViewModel = hiltViewModel()) {
         }
     }
 
-    if (LocalBetaAppearance.current.enabled) {
-        BetaCalculatorScreen(
-            state = state,
-            snackbarHostState = snackbarHostState,
-            onIntent = onIntent,
-        )
-    } else {
-        CalculatorScreen(
-            state = state,
-            snackbarHostState = snackbarHostState,
-            onIntent = onIntent,
-        )
-    }
+    CalculatorScreen(
+        state = state,
+        snackbarHostState = snackbarHostState,
+        onIntent = onIntent,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -4,7 +4,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.liebeblack.divtrack.core.common.result.Result
 import com.liebeblack.divtrack.domain.model.ProviderDiagnostics
-import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.usecase.DiagnoseProvidersUseCase
 import com.liebeblack.divtrack.domain.usecase.EnsureSyncScheduledUseCase
 import com.liebeblack.divtrack.domain.usecase.ObserveSettingsUseCase
@@ -112,28 +111,6 @@ class SettingsViewModel @Inject constructor(
 
                         is SettingsIntent.SetCustomParallelRate ->
                             updateSettings.setCustomParallelRate(intent.rate)
-
-                        is SettingsIntent.SetBetaAppearance ->
-                            updateSettings.setBetaAppearanceEnabled(intent.enabled)
-
-                        is SettingsIntent.SetAppearanceDensity ->
-                            updateSettings.setAppearanceDensity(intent.density)
-
-                        is SettingsIntent.SetAppearanceTextScale ->
-                            updateSettings.setAppearanceTextScalePercent(intent.percent)
-
-                        is SettingsIntent.SetAppearanceOledBlack ->
-                            updateSettings.setAppearanceOledBlack(intent.enabled)
-
-                        is SettingsIntent.SetAppearanceShowSecondaryDetails ->
-                            updateSettings.setAppearanceShowSecondaryDetails(intent.enabled)
-
-                        SettingsIntent.ResetAppearance -> {
-                            updateSettings.setAppearanceDensity(AppearanceDensity.COMFORTABLE)
-                            updateSettings.setAppearanceTextScalePercent(100)
-                            updateSettings.setAppearanceOledBlack(false)
-                            updateSettings.setAppearanceShowSecondaryDetails(true)
-                        }
                     }
 
                     _effects.emit(SettingsEffect.ShowMessage(UiText.Res(R.string.settings_saved)))

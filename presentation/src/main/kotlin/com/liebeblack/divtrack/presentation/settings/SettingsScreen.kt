@@ -28,9 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -54,7 +52,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liebeblack.divtrack.core.common.utils.CurrencyFormatters
 import com.liebeblack.divtrack.core.common.utils.NumberParsing
-import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.model.ProviderStatus
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
@@ -67,7 +64,6 @@ import com.liebeblack.divtrack.presentation.common.openUrl
 import com.liebeblack.divtrack.presentation.components.SegmentedSelector
 import com.liebeblack.divtrack.presentation.components.SettingsSwitchRow
 import com.liebeblack.divtrack.presentation.theme.Spacing
-import com.liebeblack.divtrack.presentation.theme.LocalBetaAppearance
 import java.time.Instant
 
 @Composable
@@ -107,8 +103,6 @@ fun SettingsScreen(
     appVersion: String = "",
     onCheckProviders: () -> Unit = {},
 ) {
-    val appearance = LocalBetaAppearance.current
-
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -129,9 +123,7 @@ fun SettingsScreen(
                         top = padding.calculateTopPadding() + Spacing.sm,
                         bottom = padding.calculateBottomPadding() + Spacing.xl,
                     ),
-                verticalArrangement = Arrangement.spacedBy(
-                    if (appearance.enabled) appearance.sectionGap else Spacing.lg,
-                ),
+                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
             ) {
                 SettingsCard(
                     title = stringResource(R.string.settings_theme),
@@ -144,81 +136,6 @@ fun SettingsScreen(
                         label = { mode -> stringResource(mode.labelRes()) },
                         modifier = Modifier.fillMaxWidth(),
                     )
-                }
-
-                SettingsSwitchRow(
-                    title = stringResource(R.string.beta_appearance_title),
-                    helper = stringResource(R.string.beta_appearance_helper),
-                    checked = state.betaAppearanceEnabled,
-                    onCheckedChange = { enabled ->
-                        onIntent(SettingsIntent.SetBetaAppearance(enabled))
-                    },
-                )
-
-                if (state.betaAppearanceEnabled) {
-                    SettingsCard(
-                        title = stringResource(R.string.beta_customization_title),
-                        helper = stringResource(R.string.beta_customization_helper),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.beta_density),
-                            modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        SegmentedSelector(
-                            options = AppearanceDensity.entries,
-                            selected = state.appearanceDensity,
-                            onSelect = { density ->
-                                onIntent(SettingsIntent.SetAppearanceDensity(density))
-                            },
-                            label = { density -> stringResource(density.labelRes()) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        Text(
-                            text = stringResource(R.string.beta_text_scale),
-                            modifier = Modifier.fillMaxWidth(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center,
-                        )
-                        SegmentedSelector(
-                            options = BetaTextScales,
-                            selected = state.appearanceTextScalePercent,
-                            onSelect = { percent ->
-                                onIntent(SettingsIntent.SetAppearanceTextScale(percent))
-                            },
-                            label = { percent -> "$percent %" },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        BetaSwitchLine(
-                            title = stringResource(R.string.beta_oled_title),
-                            helper = stringResource(R.string.beta_oled_helper),
-                            checked = state.appearanceOledBlack,
-                            onCheckedChange = { enabled ->
-                                onIntent(SettingsIntent.SetAppearanceOledBlack(enabled))
-                            },
-                        )
-
-                        BetaSwitchLine(
-                            title = stringResource(R.string.beta_details_title),
-                            helper = stringResource(R.string.beta_details_helper),
-                            checked = state.appearanceShowSecondaryDetails,
-                            onCheckedChange = { enabled ->
-                                onIntent(SettingsIntent.SetAppearanceShowSecondaryDetails(enabled))
-                            },
-                        )
-
-                        TextButton(
-                            onClick = { onIntent(SettingsIntent.ResetAppearance) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(text = stringResource(R.string.beta_reset))
-                        }
-                    }
                 }
 
                 SettingsCard(
@@ -576,46 +493,12 @@ private fun CustomRateField(
 
 /** Tarjeta de sección con título, explicación opcional y contenido. */
 @Composable
-private fun BetaSwitchLine(
-    title: String,
-    helper: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-                text = helper,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-/** Tarjeta de sección con título, explicación opcional y contenido. */
-@Composable
 private fun SettingsCard(
     title: String,
     modifier: Modifier = Modifier,
     helper: String? = null,
     content: @Composable () -> Unit,
 ) {
-    val appearance = LocalBetaAppearance.current
-
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -623,9 +506,7 @@ private fun SettingsCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(
-                if (appearance.enabled) appearance.cardPadding else Spacing.lg,
-            ),
+            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             SectionTitle(text = title)
@@ -639,8 +520,6 @@ private fun SettingsCard(
 
 @Composable
 private fun AboutCard(appVersion: String, modifier: Modifier = Modifier) {
-    val appearance = LocalBetaAppearance.current
-
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -648,9 +527,7 @@ private fun AboutCard(appVersion: String, modifier: Modifier = Modifier) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(
-                if (appearance.enabled) appearance.cardPadding else Spacing.lg,
-            ),
+            modifier = Modifier.padding(Spacing.lg),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             SectionTitle(text = stringResource(R.string.settings_about))
@@ -709,5 +586,3 @@ private const val NOT_AVAILABLE = "—"
 /** Decimales que admite una tasa escrita a mano. */
 private const val MAX_CUSTOM_RATE_DECIMALS = 4
 
-/** Escalas que ofrece la beta; el almacén valida exactamente estas. */
-private val BetaTextScales = listOf(100, 115, 130)
