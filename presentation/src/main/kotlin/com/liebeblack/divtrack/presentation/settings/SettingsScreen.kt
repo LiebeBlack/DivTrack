@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,14 +28,24 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +53,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liebeblack.divtrack.core.common.utils.CurrencyFormatters
+import com.liebeblack.divtrack.core.common.utils.NumberParsing
+import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.model.ProviderStatus
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
@@ -54,6 +67,7 @@ import com.liebeblack.divtrack.presentation.common.openUrl
 import com.liebeblack.divtrack.presentation.components.SegmentedSelector
 import com.liebeblack.divtrack.presentation.components.SettingsSwitchRow
 import com.liebeblack.divtrack.presentation.theme.Spacing
+import com.liebeblack.divtrack.presentation.theme.LocalBetaAppearance
 import java.time.Instant
 
 @Composable
@@ -93,6 +107,8 @@ fun SettingsScreen(
     appVersion: String = "",
     onCheckProviders: () -> Unit = {},
 ) {
+    val appearance = LocalBetaAppearance.current
+
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -113,7 +129,9 @@ fun SettingsScreen(
                         top = padding.calculateTopPadding() + Spacing.sm,
                         bottom = padding.calculateBottomPadding() + Spacing.xl,
                     ),
-                verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+                verticalArrangement = Arrangement.spacedBy(
+                    if (appearance.enabled) appearance.sectionGap else Spacing.lg,
+                ),
             ) {
                 SettingsCard(
                     title = stringResource(R.string.settings_theme),
@@ -126,6 +144,81 @@ fun SettingsScreen(
                         label = { mode -> stringResource(mode.labelRes()) },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                }
+
+                SettingsSwitchRow(
+                    title = stringResource(R.string.beta_appearance_title),
+                    helper = stringResource(R.string.beta_appearance_helper),
+                    checked = state.betaAppearanceEnabled,
+                    onCheckedChange = { enabled ->
+                        onIntent(SettingsIntent.SetBetaAppearance(enabled))
+                    },
+                )
+
+                if (state.betaAppearanceEnabled) {
+                    SettingsCard(
+                        title = stringResource(R.string.beta_customization_title),
+                        helper = stringResource(R.string.beta_customization_helper),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.beta_density),
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        SegmentedSelector(
+                            options = AppearanceDensity.entries,
+                            selected = state.appearanceDensity,
+                            onSelect = { density ->
+                                onIntent(SettingsIntent.SetAppearanceDensity(density))
+                            },
+                            label = { density -> stringResource(density.labelRes()) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        Text(
+                            text = stringResource(R.string.beta_text_scale),
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                        SegmentedSelector(
+                            options = BetaTextScales,
+                            selected = state.appearanceTextScalePercent,
+                            onSelect = { percent ->
+                                onIntent(SettingsIntent.SetAppearanceTextScale(percent))
+                            },
+                            label = { percent -> "$percent %" },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+
+                        BetaSwitchLine(
+                            title = stringResource(R.string.beta_oled_title),
+                            helper = stringResource(R.string.beta_oled_helper),
+                            checked = state.appearanceOledBlack,
+                            onCheckedChange = { enabled ->
+                                onIntent(SettingsIntent.SetAppearanceOledBlack(enabled))
+                            },
+                        )
+
+                        BetaSwitchLine(
+                            title = stringResource(R.string.beta_details_title),
+                            helper = stringResource(R.string.beta_details_helper),
+                            checked = state.appearanceShowSecondaryDetails,
+                            onCheckedChange = { enabled ->
+                                onIntent(SettingsIntent.SetAppearanceShowSecondaryDetails(enabled))
+                            },
+                        )
+
+                        TextButton(
+                            onClick = { onIntent(SettingsIntent.ResetAppearance) },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(text = stringResource(R.string.beta_reset))
+                        }
+                    }
                 }
 
                 SettingsCard(
@@ -172,42 +265,18 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_custom_rates),
                     helper = stringResource(R.string.settings_custom_rates_helper),
                 ) {
-                    OutlinedTextField(
-                        value = if (state.customOfficialRate > 0) {
-                            state.customOfficialRate.toString()
-                        } else {
-                            ""
-                        },
-                        onValueChange = { value ->
-                            val rate = value.toDoubleOrNull() ?: 0.0
-                            if (rate != state.customOfficialRate) {
-                                onIntent(SettingsIntent.SetCustomOfficialRate(rate))
-                            }
-                        },
-                        label = { Text(stringResource(R.string.settings_custom_official_rate)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    CustomRateField(
+                        value = state.customOfficialRate,
+                        label = stringResource(R.string.settings_custom_official_rate),
+                        onCommit = { rate -> onIntent(SettingsIntent.SetCustomOfficialRate(rate)) },
                     )
 
                     Spacer(modifier = Modifier.height(Spacing.sm))
 
-                    OutlinedTextField(
-                        value = if (state.customParallelRate > 0) {
-                            state.customParallelRate.toString()
-                        } else {
-                            ""
-                        },
-                        onValueChange = { value ->
-                            val rate = value.toDoubleOrNull() ?: 0.0
-                            if (rate != state.customParallelRate) {
-                                onIntent(SettingsIntent.SetCustomParallelRate(rate))
-                            }
-                        },
-                        label = { Text(stringResource(R.string.settings_custom_parallel_rate)) },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    CustomRateField(
+                        value = state.customParallelRate,
+                        label = stringResource(R.string.settings_custom_parallel_rate),
+                        onCommit = { rate -> onIntent(SettingsIntent.SetCustomParallelRate(rate)) },
                     )
                 }
 
@@ -407,6 +476,136 @@ private fun ProviderStatusRow(status: ProviderStatus, modifier: Modifier = Modif
     }
 }
 
+/**
+ * Campo de tasa manual con estado de texto propio.
+ *
+ * Por qué no se pinta directamente `state.customOfficialRate`: el valor persistido es un
+ * `Double` y volver a formatearlo en cada tecla rompe la escritura ("3" se convertía en
+ * "3.0", "0," desaparecía y el cursor saltaba). Aquí el texto vive en el composable y solo se
+ * valida y se persiste al confirmar (IME «Listo» o al perder el foco), así que tampoco se
+ * escribe en DataStore una vez por pulsación.
+ *
+ * Un campo vacío (o un 0) significa "usar el valor automático"; un texto que no es un número
+ * válido se marca como error y **no** se persiste.
+ */
+@Composable
+private fun CustomRateField(
+    value: Double,
+    label: String,
+    onCommit: (Double) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var text by rememberSaveable(value) {
+        mutableStateOf(
+            if (value > 0.0) NumberParsing.formatForInput(value, MAX_CUSTOM_RATE_DECIMALS) else "",
+        )
+    }
+    var isError by rememberSaveable { mutableStateOf(false) }
+    var hadFocus by remember { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+
+    // El tipo explícito importa: sin él, el `when` es la última expresión de la lambda y el
+    // compilador intenta usarlo como valor (y exigiría un `else`).
+    val commit: () -> Unit = {
+        val parsed = NumberParsing.parseAmountOrNull(text)
+        when {
+            text.isBlank() -> {
+                isError = false
+                if (value != 0.0) onCommit(0.0)
+            }
+
+            parsed == null || !parsed.isFinite() || parsed < 0.0 -> isError = true
+
+            else -> {
+                isError = false
+                if (parsed != value) onCommit(parsed)
+            }
+        }
+    }
+
+    // Salir de la pantalla (cambiar de pestaña, por ejemplo) puede desmontar el nodo sin un
+    // evento de pérdida de foco. Se confirma también al salir, con la última versión de
+    // `commit`, para no perder lo escrito.
+    val currentCommit by rememberUpdatedState(commit)
+    DisposableEffect(Unit) {
+        onDispose { currentCommit() }
+    }
+
+    OutlinedTextField(
+        value = text,
+        onValueChange = { raw ->
+            // Solo se admiten dígitos y separadores: pegar "Bs. 866,56" funciona y pegar
+            // texto libre no ensucia el campo.
+            text = raw.filter { character ->
+                character.isDigit() || character == ',' || character == '.'
+            }
+            if (isError) isError = false
+        },
+        label = { Text(text = label) },
+        modifier = modifier
+            .fillMaxWidth()
+            .onFocusChanged { focusState ->
+                if (hadFocus && !focusState.isFocused) commit()
+                hadFocus = focusState.isFocused
+            },
+        singleLine = true,
+        isError = isError,
+        supportingText = {
+            Text(
+                text = stringResource(
+                    if (isError) {
+                        R.string.settings_custom_rate_invalid
+                    } else {
+                        R.string.settings_custom_rate_automatic
+                    },
+                ),
+            )
+        },
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Decimal,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                commit()
+                focusManager.clearFocus()
+            },
+        ),
+    )
+}
+
+/** Tarjeta de sección con título, explicación opcional y contenido. */
+@Composable
+private fun BetaSwitchLine(
+    title: String,
+    helper: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = helper,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
 /** Tarjeta de sección con título, explicación opcional y contenido. */
 @Composable
 private fun SettingsCard(
@@ -415,6 +614,8 @@ private fun SettingsCard(
     helper: String? = null,
     content: @Composable () -> Unit,
 ) {
+    val appearance = LocalBetaAppearance.current
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -422,7 +623,9 @@ private fun SettingsCard(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
+            modifier = Modifier.padding(
+                if (appearance.enabled) appearance.cardPadding else Spacing.lg,
+            ),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             SectionTitle(text = title)
@@ -436,6 +639,8 @@ private fun SettingsCard(
 
 @Composable
 private fun AboutCard(appVersion: String, modifier: Modifier = Modifier) {
+    val appearance = LocalBetaAppearance.current
+
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -443,7 +648,9 @@ private fun AboutCard(appVersion: String, modifier: Modifier = Modifier) {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column(
-            modifier = Modifier.padding(Spacing.lg),
+            modifier = Modifier.padding(
+                if (appearance.enabled) appearance.cardPadding else Spacing.lg,
+            ),
             verticalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             SectionTitle(text = stringResource(R.string.settings_about))
@@ -498,3 +705,9 @@ private fun SectionBody(text: String) {
 }
 
 private const val NOT_AVAILABLE = "—"
+
+/** Decimales que admite una tasa escrita a mano. */
+private const val MAX_CUSTOM_RATE_DECIMALS = 4
+
+/** Escalas que ofrece la beta; el almacén valida exactamente estas. */
+private val BetaTextScales = listOf(100, 115, 130)

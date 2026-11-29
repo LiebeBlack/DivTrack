@@ -51,6 +51,16 @@ interface UserPreferencesDataSource {
     suspend fun setCustomOfficialRate(rate: Double)
 
     suspend fun setCustomParallelRate(rate: Double)
+
+    suspend fun setBetaAppearanceEnabled(enabled: Boolean)
+
+    suspend fun setAppearanceDensity(density: String)
+
+    suspend fun setAppearanceTextScalePercent(percent: Int)
+
+    suspend fun setAppearanceOledBlack(enabled: Boolean)
+
+    suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean)
 }
 
 @Singleton
@@ -111,11 +121,41 @@ class DataStoreUserPreferencesDataSource @Inject constructor(
     }
 
     override suspend fun setCustomOfficialRate(rate: Double) {
-        dataStore.edit { it[Keys.CUSTOM_OFFICIAL_RATE] = rate }
+        dataStore.edit { it[Keys.CUSTOM_OFFICIAL_RATE] = rate.sanitisedCustomRate() }
     }
 
     override suspend fun setCustomParallelRate(rate: Double) {
-        dataStore.edit { it[Keys.CUSTOM_PARALLEL_RATE] = rate }
+        dataStore.edit { it[Keys.CUSTOM_PARALLEL_RATE] = rate.sanitisedCustomRate() }
+    }
+
+    /**
+     * Una tasa manual solo es válida si es un número positivo y finito; cualquier otra cosa
+     * (vacío, texto, `NaN`, infinito o negativo) significa "sin tasa manual" y se guarda como
+     * 0. Así el repositorio nunca tiene que defenderse de un valor imposible.
+     */
+    private fun Double.sanitisedCustomRate(): Double = takeIf { it.isFinite() && it > 0.0 } ?: 0.0
+
+    override suspend fun setBetaAppearanceEnabled(enabled: Boolean) {
+        dataStore.edit { it[Keys.BETA_APPEARANCE_ENABLED] = enabled }
+    }
+
+    override suspend fun setAppearanceDensity(density: String) {
+        val normalised = density.takeIf { it == UserPreferences.APPEARANCE_COMPACT }
+            ?: UserPreferences.APPEARANCE_COMFORTABLE
+        dataStore.edit { it[Keys.APPEARANCE_DENSITY] = normalised }
+    }
+
+    override suspend fun setAppearanceTextScalePercent(percent: Int) {
+        val normalised = percent.takeIf { it in UserPreferences.APPEARANCE_TEXT_SCALES } ?: 100
+        dataStore.edit { it[Keys.APPEARANCE_TEXT_SCALE] = normalised }
+    }
+
+    override suspend fun setAppearanceOledBlack(enabled: Boolean) {
+        dataStore.edit { it[Keys.APPEARANCE_OLED_BLACK] = enabled }
+    }
+
+    override suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean) {
+        dataStore.edit { it[Keys.APPEARANCE_SHOW_SECONDARY_DETAILS] = enabled }
     }
 
     private fun normaliseThemeMode(value: String): String = when (value.uppercase()) {
@@ -138,6 +178,12 @@ class DataStoreUserPreferencesDataSource @Inject constructor(
         hideUnofficialRate = this[Keys.HIDE_UNOFFICIAL_RATE] ?: false,
         customOfficialRate = this[Keys.CUSTOM_OFFICIAL_RATE] ?: 0.0,
         customParallelRate = this[Keys.CUSTOM_PARALLEL_RATE] ?: 0.0,
+        betaAppearanceEnabled = this[Keys.BETA_APPEARANCE_ENABLED] ?: false,
+        appearanceDensity = this[Keys.APPEARANCE_DENSITY]
+            ?: UserPreferences.APPEARANCE_COMFORTABLE,
+        appearanceTextScalePercent = this[Keys.APPEARANCE_TEXT_SCALE] ?: 100,
+        appearanceOledBlack = this[Keys.APPEARANCE_OLED_BLACK] ?: false,
+        appearanceShowSecondaryDetails = this[Keys.APPEARANCE_SHOW_SECONDARY_DETAILS] ?: true,
     )
 
     private object Keys {
@@ -153,5 +199,11 @@ class DataStoreUserPreferencesDataSource @Inject constructor(
         val HIDE_UNOFFICIAL_RATE = booleanPreferencesKey("hide_unofficial_rate")
         val CUSTOM_OFFICIAL_RATE = doublePreferencesKey("custom_official_rate")
         val CUSTOM_PARALLEL_RATE = doublePreferencesKey("custom_parallel_rate")
+        val BETA_APPEARANCE_ENABLED = booleanPreferencesKey("beta_appearance_enabled")
+        val APPEARANCE_DENSITY = stringPreferencesKey("appearance_density")
+        val APPEARANCE_TEXT_SCALE = intPreferencesKey("appearance_text_scale_percent")
+        val APPEARANCE_OLED_BLACK = booleanPreferencesKey("appearance_oled_black")
+        val APPEARANCE_SHOW_SECONDARY_DETAILS =
+            booleanPreferencesKey("appearance_show_secondary_details")
     }
 }

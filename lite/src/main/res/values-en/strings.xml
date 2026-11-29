@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DivTrack Lite</string>
+    <string name="lite_tagline">The dollar and your calculator. Nothing else.</string>
+    <string name="lite_official_label">Official dollar</string>
+    <string name="lite_calculator_title">Calculator</string>
+    <string name="lite_offline_cached">Offline: showing the last saved rate.</string>
+    <string name="lite_no_data">No saved rate. Connect and tap refresh.</string>
+    <string name="lite_disclaimer">Informational quote from public sources. DivTrack Lite is not an official entity.</string>
+    <string name="rate_provider">Source: %1$s</string>
+    <string name="rate_updated_at">Updated %1$s</string>
+    <string name="rate_stale_warning">The source is not publishing new data</string>
+    <string name="calculator_amount_usd">Amount in dollars</string>
+    <string name="calculator_amount_bs">Amount in bolivars</string>
+    <string name="calculator_rate_line">Applied rate: %1$s per USD</string>
+    <string name="result_mirror_bs">Total in bolivars</string>
+    <string name="result_mirror_usd">Total in USD</string>
+    <string name="action_swap_direction">Swap direction</string>
+    <string name="action_refresh">Refresh rate</string>
+</resources>

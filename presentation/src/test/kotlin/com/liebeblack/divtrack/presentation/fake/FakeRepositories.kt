@@ -1,6 +1,7 @@
 package com.liebeblack.divtrack.presentation.fake
 
 import com.liebeblack.divtrack.core.common.result.Result
+import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.model.ExchangeRate
 import com.liebeblack.divtrack.domain.model.ProviderDiagnostics
 import com.liebeblack.divtrack.domain.model.RateSource
@@ -115,6 +116,26 @@ class FakeSettingsRepository(
 
     override suspend fun setCustomParallelRate(rate: Double) {
         settings.value = settings.value.copy(customParallelRate = rate)
+    }
+
+    override suspend fun setBetaAppearanceEnabled(enabled: Boolean) {
+        settings.value = settings.value.copy(betaAppearanceEnabled = enabled)
+    }
+
+    override suspend fun setAppearanceDensity(density: AppearanceDensity) {
+        settings.value = settings.value.copy(appearanceDensity = density)
+    }
+
+    override suspend fun setAppearanceTextScalePercent(percent: Int) {
+        settings.value = settings.value.copy(appearanceTextScalePercent = percent)
+    }
+
+    override suspend fun setAppearanceOledBlack(enabled: Boolean) {
+        settings.value = settings.value.copy(appearanceOledBlack = enabled)
+    }
+
+    override suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean) {
+        settings.value = settings.value.copy(appearanceShowSecondaryDetails = enabled)
     }
 }
 

@@ -6,12 +6,14 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
 import android.widget.RemoteViews
 import com.liebeblack.divtrack.MainActivity
 import com.liebeblack.divtrack.R
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
+import com.liebeblack.divtrack.core.common.utils.AppConstants
+import com.liebeblack.divtrack.core.common.utils.CurrencyFormatters
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /**
@@ -47,14 +49,6 @@ class RateWidgetProvider : AppWidgetProvider() {
                 // Actualización manual: disparar WorkManager
                 RateWidgetWorker.enqueueUpdate(context, manual = true)
             }
-            ACTION_UPDATE_COMPLETE -> {
-                // WorkManager completó la actualización: actualizar UI
-                val widgetId = intent.getIntExtra(EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-                if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-                    val appWidgetManager = AppWidgetManager.getInstance(context)
-                    updateWidget(context, appWidgetManager, widgetId)
-                }
-            }
         }
     }
 
@@ -78,14 +72,11 @@ class RateWidgetProvider : AppWidgetProvider() {
 
         val views = RemoteViews(context.packageName, R.layout.rate_widget)
 
-        // Título (fijo)
-        views.setTextViewText(R.id.widget_title, context.getString(R.string.widget_title))
-
         // Monto
         views.setTextViewText(
             R.id.widget_rate,
             if (data.rate > 0) {
-                "${RATE_FORMAT(data.rate)} Bs/USD"
+                "${formatRate(data.rate)} Bs/USD"
             } else {
                 context.getString(R.string.widget_no_data)
             },
@@ -95,7 +86,10 @@ class RateWidgetProvider : AppWidgetProvider() {
         views.setTextViewText(
             R.id.widget_updated,
             if (data.timestamp > 0) {
-                context.getString(R.string.widget_updated, TIME_FORMAT(java.time.Instant.ofEpochMilli(data.timestamp)))
+                context.getString(
+                    R.string.widget_updated,
+                    formatTime(Instant.ofEpochMilli(data.timestamp)),
+                )
             } else {
                 context.getString(R.string.widget_loading)
             },
@@ -132,36 +126,23 @@ class RateWidgetProvider : AppWidgetProvider() {
 
     companion object {
         private const val ACTION_REFRESH = "com.liebeblack.divtrack.widget.REFRESH"
-        private const val ACTION_UPDATE_COMPLETE = "com.liebeblack.divtrack.widget.UPDATE_COMPLETE"
-        private const val EXTRA_WIDGET_ID = "widget_id"
-
-        /** Formateador de moneda cacheado (DecimalFormat no es thread-safe; se accede con sincronización). */
-        private val rateFormat = DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.getDefault()))
-
-        /** Formateador de hora: DateTimeFormatter es inmutable y thread-safe. */
-        private val timeFormat = java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.getDefault())
-
-        private val rateFormatLock = Any()
-
-        /** Devuelve el formateador de tasa de forma segura para subprocesos. */
-        private fun RATE_FORMAT(value: Double): String = synchronized(rateFormatLock) {
-            rateFormat.format(value)
-        }
-
-        /** Devuelve el timestamp formateado (DateTimeFormatter es thread-safe, sin sincronización). */
-        private fun TIME_FORMAT(instant: java.time.Instant): String =
-            timeFormat.format(instant.atZone(java.time.ZoneId.systemDefault()))
 
         /**
-         * Notifica que un widget específico debe actualizarse (llamado por WorkManager).
+         * Mismo formato que el resto de la app (es-VE: 1.234,56). Antes el widget usaba el
+         * locale del teléfono, así que un dispositivo en inglés mostraba 866.56 mientras la
+         * pantalla mostraba 866,56 para la misma tasa.
          */
-        fun notifyUpdateComplete(context: Context, widgetId: Int) {
-            val intent = Intent(context, RateWidgetProvider::class.java).apply {
-                action = ACTION_UPDATE_COMPLETE
-                putExtra(EXTRA_WIDGET_ID, widgetId)
-            }
-            context.sendBroadcast(intent)
-        }
+        private fun formatRate(value: Double): String = CurrencyFormatters.amount(value)
+
+        /**
+         * `DateTimeFormatter` es inmutable y thread-safe. La zona es la de la app
+         * (America/Caracas), no la del dispositivo, para que la hora coincida con la del panel.
+         */
+        private val timeFormat: DateTimeFormatter = DateTimeFormatter
+            .ofPattern("HH:mm", Locale.forLanguageTag(AppConstants.LOCALE_TAG))
+            .withZone(ZoneId.of(AppConstants.TIME_ZONE_ID))
+
+        private fun formatTime(instant: Instant): String = timeFormat.format(instant)
 
         /**
          * Actualiza todos los widgets activos (llamado cuando cambia la tasa global).

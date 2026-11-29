@@ -16,8 +16,8 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun TopSnackbarHost(
     hostState: SnackbarHostState,
-    topPadding: Dp = 0.dp,
     modifier: Modifier = Modifier,
+    topPadding: Dp = 0.dp,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         SnackbarHost(

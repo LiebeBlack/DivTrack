@@ -2,6 +2,7 @@ package com.liebeblack.divtrack.widget
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.core.content.edit
 
 /**
  * Gestor de datos del widget con SharedPreferences para acceso instantáneo.
@@ -37,22 +38,22 @@ class WidgetDataManager private constructor(context: Context) {
      * Operación asíncrona recomendada, pero síncrona es aceptable para 3 valores.
      */
     fun saveRate(rate: Double, timestamp: Long, source: String) {
-        prefs.edit()
-            .putFloat(KEY_RATE, rate.toFloat())
-            .putLong(KEY_TIMESTAMP, timestamp)
-            .putString(KEY_SOURCE, source)
-            .apply()
+        prefs.edit {
+            putFloat(KEY_RATE, rate.toFloat())
+            putLong(KEY_TIMESTAMP, timestamp)
+            putString(KEY_SOURCE, source)
+        }
     }
 
     /**
      * Limpia la cache (útil para errores o datos obsoletos).
      */
     fun clearCache() {
-        prefs.edit()
-            .remove(KEY_RATE)
-            .remove(KEY_TIMESTAMP)
-            .remove(KEY_SOURCE)
-            .apply()
+        prefs.edit {
+            remove(KEY_RATE)
+            remove(KEY_TIMESTAMP)
+            remove(KEY_SOURCE)
+        }
     }
 
     companion object {

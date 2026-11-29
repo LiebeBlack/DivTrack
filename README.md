@@ -553,20 +553,45 @@ para el cierre del BCV.
 
 ---
 
-## DivTrack Lite (subproyecto aparte)
+## Apariencia beta (opcional)
 
-`lite/` es una app **independiente**, no un *flavor* de esta: Java + XML, `minSdk 14`, una sola
-pantalla con la tasa USD/VES del BCV y respaldos que se identifican como tales (DolarAPI →
-ER-API), caché del último valor en `SharedPreferences` y cero librerías de terceros. No comparte
-código con el grafo principal y se compila con su propio `settings.gradle.kts`:
+Ajustes incluye el interruptor **Nueva apariencia (Beta)**. No es un rediseño obligatorio ni
+un cambio de producto: es una segunda piel que se puede apagar en cualquier momento y que
+devuelve la interfaz anterior sin reiniciar ni perder datos.
+
+- **Panel** centrado (máx. 560 dp) con una tarjeta protagonista para el oficial, una frase de
+  marca y la brecha debajo. La cifra usa un tamaño contenido y adaptativo: nunca se recorta
+  por ancho, escala de texto o montos largos.
+- **Calculadora** con la misma columna centrada y un total que se ajusta al espacio libre.
+- **Bienvenida** de una sola tarjeta, sin ilustraciones ni cifras gigantes.
+- **Ajustes** conserva su estructura, pero hereda radios, densidad, escala de texto y OLED.
+- **Personalización**: densidad cómoda/compacta, escala de texto 100/115/130 %, fondo negro
+  OLED puro y visibilidad de detalles secundarios (proveedor, fecha, tendencia, aviso legal).
+
+La beta no toca tasas, caché, cálculo ni sincronización: comparte ViewModels y casos de uso
+con la interfaz clásica. Toda la preferencia vive en DataStore (`beta_appearance_enabled`,
+`appearance_density`, `appearance_text_scale_percent`, `appearance_oled_black`,
+`appearance_show_secondary_details`) y se aplica al instante desde el shell de la app.
+
+---
+
+## DivTrack Lite (app independiente)
+
+`:lite` es una app **independiente**, no un *flavor*: tiene su propio `applicationId`
+(`com.liebeblack.divtrack.lite`), su propio icono y una sola pantalla con la tasa oficial y la
+calculadora. No incluye pestañas, ajustes, bienvenida, notificaciones, widget ni sincronización
+programada, y solo declara `INTERNET` y `ACCESS_NETWORK_STATE`.
+
+Reutiliza `:domain`, `:data` y `:core:common` (mismos proveedores, misma caché Room y la misma
+aritmética que la app completa), pero **no** depende de `:presentation`: su UI son dos
+composables propias. Se compila con el mismo Gradle:
 
 ```bash
-./gradlew -p lite :app:assembleRelease
+./gradlew :lite:assembleDebug     # applicationId com.liebeblack.divtrack.lite.debug
+./gradlew :lite:assembleRelease
 ```
 
-El workflow principal publica únicamente la app Compose; Lite se compila aparte con el
-comando de arriba. El porqué de que sea un subproyecto y su coste están en la ADR 27 y en
-[lite/README.md](lite/README.md).
+El workflow principal publica únicamente la app completa; Lite es un APK aparte.
 
 ---
 

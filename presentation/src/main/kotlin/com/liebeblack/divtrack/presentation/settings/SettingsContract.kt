@@ -8,6 +8,7 @@ import com.liebeblack.divtrack.domain.model.ProviderDiagnostics
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
 import com.liebeblack.divtrack.domain.model.UserSettings
+import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.presentation.R
 import com.liebeblack.divtrack.presentation.common.UiText
 
@@ -48,6 +49,11 @@ data class SettingsUiState(
     val hideUnofficialRate: Boolean = false,
     val customOfficialRate: Double = 0.0,
     val customParallelRate: Double = 0.0,
+    val betaAppearanceEnabled: Boolean = false,
+    val appearanceDensity: AppearanceDensity = AppearanceDensity.COMFORTABLE,
+    val appearanceTextScalePercent: Int = 100,
+    val appearanceOledBlack: Boolean = false,
+    val appearanceShowSecondaryDetails: Boolean = true,
     /** Diagnóstico de fuentes ya ejecutado en esta sesión; `null` = todavía no se comprobó. */
     val providerDiagnostics: ProviderDiagnostics? = null,
     val isCheckingProviders: Boolean = false,
@@ -66,6 +72,11 @@ internal fun UserSettings.toUiState(): SettingsUiState = SettingsUiState(
     hideUnofficialRate = hideUnofficialRate,
     customOfficialRate = customOfficialRate,
     customParallelRate = customParallelRate,
+    betaAppearanceEnabled = betaAppearanceEnabled,
+    appearanceDensity = appearanceDensity,
+    appearanceTextScalePercent = appearanceTextScalePercent,
+    appearanceOledBlack = appearanceOledBlack,
+    appearanceShowSecondaryDetails = appearanceShowSecondaryDetails,
 )
 
 sealed interface SettingsIntent {
@@ -92,6 +103,19 @@ sealed interface SettingsIntent {
     data class SetCustomOfficialRate(val rate: Double) : SettingsIntent
 
     data class SetCustomParallelRate(val rate: Double) : SettingsIntent
+
+    data class SetBetaAppearance(val enabled: Boolean) : SettingsIntent
+
+    data class SetAppearanceDensity(val density: AppearanceDensity) : SettingsIntent
+
+    data class SetAppearanceTextScale(val percent: Int) : SettingsIntent
+
+    data class SetAppearanceOledBlack(val enabled: Boolean) : SettingsIntent
+
+    data class SetAppearanceShowSecondaryDetails(val enabled: Boolean) : SettingsIntent
+
+    /** Vuelve a los valores de fábrica de la beta (sin apagarla). */
+    data object ResetAppearance : SettingsIntent
 }
 
 sealed interface SettingsEffect {

@@ -44,10 +44,31 @@ data class UserPreferences(
 
     /** Valor personalizado para la tasa paralelo (0 = usar valor automático). */
     val customParallelRate: Double = 0.0,
+
+    /** Interfaz beta opcional: solo presentación. */
+    val betaAppearanceEnabled: Boolean = false,
+
+    /** `COMFORTABLE` | `COMPACT`. */
+    val appearanceDensity: String = APPEARANCE_COMFORTABLE,
+
+    /** Escala adicional de texto: 100, 115 o 130. */
+    val appearanceTextScalePercent: Int = 100,
+
+    /** Fondo negro puro en modo oscuro. */
+    val appearanceOledBlack: Boolean = false,
+
+    /** Detalles secundarios visibles (proveedor, fecha, tendencia, aviso legal). */
+    val appearanceShowSecondaryDetails: Boolean = true,
 ) {
     companion object {
         const val THEME_SYSTEM: String = "SYSTEM"
         const val THEME_LIGHT: String = "LIGHT"
         const val THEME_DARK: String = "DARK"
+
+        const val APPEARANCE_COMFORTABLE: String = "COMFORTABLE"
+        const val APPEARANCE_COMPACT: String = "COMPACT"
+
+        /** Únicas escalas ofrecidas: más pasos convierten el ajuste en una ruleta. */
+        val APPEARANCE_TEXT_SCALES: List<Int> = listOf(100, 115, 130)
     }
 }

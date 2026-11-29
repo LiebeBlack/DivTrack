@@ -9,29 +9,43 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.liebeblack.divtrack.MainActivity
 import com.liebeblack.divtrack.R
-import java.text.DecimalFormat
+import com.liebeblack.divtrack.core.common.utils.CurrencyFormatters
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.repository.RateRepository
 import com.liebeblack.divtrack.domain.repository.SettingsRepository
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
- * Servicio en primer plano que muestra una notificación persistente con las tasas de cambio.
+ * Servicio en primer plano que mantiene una notificación con las tasas vigentes.
  *
- * La notificación muestra siempre la tasa oficial y, si el usuario lo habilita, también la
- * tasa paralelo. El servicio se inicia/detiene según la preferencia del usuario.
+ * Decisiones que no son obvias:
+ *
+ * 1. **Nada de texto fijo en el código.** Los importes y las dos líneas de la notificación
+ *    salen de recursos (es-VE e inglés), igual que el resto de la app.
+ * 2. **El formato es el de la app**, no el del dispositivo: `CurrencyFormatters` fija la
+ *    convención venezolana (1.234,56). Un `DecimalFormat("#,##0.00")` con el locale del
+ *    teléfono mostraba 866.56 en un móvil configurado en inglés, distinto del panel.
+ * 3. **Tipo de servicio según la API.** Desde Android 15 (API 35) un servicio `dataSync` tiene
+ *    un techo de seis horas cada 24, así que una notificación pensada para quedarse acabaría
+ *    muriendo sola. En API 34+ se declara `specialUse` (información en pantalla, sin
+ *    transferencia de datos); en versiones anteriores se conserva `dataSync`, que es el único
+ *    tipo disponible para esta función. El manifiesto declara ambos.
+ * 4. **Solo se repinta cuando cambia el texto.** El flujo de Room puede emitir el mismo valor
+ *    varias veces (por ejemplo, al cambiar una preferencia); notificar de nuevo sin cambios
+ *    gasta batería y puede hacer parpadear la notificación.
  */
 @AndroidEntryPoint
 class RateNotificationService : Service() {
@@ -43,7 +57,12 @@ class RateNotificationService : Service() {
     lateinit var settingsRepository: SettingsRepository
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private val notificationManager by lazy { getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager }
+    private val notificationManager by lazy {
+        getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+    }
+
+    /** Último texto publicado, para no repetir `notify` sin cambios reales. */
+    private var lastNotificationText: String? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -52,11 +71,14 @@ class RateNotificationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val loading = getString(R.string.notification_loading)
+        // El sistema exige `startForeground` en los primeros segundos; se publica ya un texto
+        // honesto ("Obteniendo tasas…") y el flujo lo sustituye en cuanto Room emite.
         ServiceCompat.startForeground(
             this,
             NOTIFICATION_ID,
-            buildNotification("Cargando...", "Cargando..."),
-            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            buildNotification(contentText = loading, expandedText = loading),
+            foregroundServiceType(),
         )
         return START_STICKY
     }
@@ -64,9 +86,16 @@ class RateNotificationService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onDestroy() {
-        super.onDestroy()
         serviceScope.cancel()
+        super.onDestroy()
     }
+
+    private fun foregroundServiceType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        }
 
     private fun createNotificationChannel() {
         val channel = NotificationChannel(
@@ -79,8 +108,6 @@ class RateNotificationService : Service() {
         }
         notificationManager.createNotificationChannel(channel)
     }
-
-    private val decimalFormat = DecimalFormat("#,##0.00")
 
     private fun createContentIntent(): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -95,73 +122,59 @@ class RateNotificationService : Service() {
     }
 
     private fun observeRates() {
-        serviceScope.launch {
-            kotlinx.coroutines.flow.combine(
-                rateRepository.observeCurrentRate(RateSource.OFICIAL),
-                rateRepository.observeCurrentRate(RateSource.PARALELO),
-                settingsRepository.observeSettings(),
-            ) { official, parallel, settings ->
-                Triple(official, parallel, settings)
-            }.onEach { (official, parallel, settings) ->
-                val officialText = official?.value?.let { decimalFormat.format(it) } ?: "---"
-                val parallelText = parallel?.value?.let { decimalFormat.format(it) } ?: "---"
-
-                // Actualizar notificación solo si el servicio está activo
-                if (settings.enablePersistentNotification) {
-                    updateNotification(officialText, parallelText, settings.hideUnofficialRate)
-                } else {
-                    // Detener servicio si el usuario desactivó la preferencia
-                    stopSelf()
-                }
-            }.launchIn(serviceScope)
+        combine(
+            rateRepository.observeCurrentRate(RateSource.OFICIAL),
+            rateRepository.observeCurrentRate(RateSource.PARALELO),
+            settingsRepository.observeSettings(),
+        ) { official, parallel, settings ->
+            Triple(official, parallel, settings)
         }
+            .onEach { (official, parallel, settings) ->
+                if (!settings.enablePersistentNotification) {
+                    stopSelf()
+                    return@onEach
+                }
+                updateNotification(
+                    officialText = formatRate(official?.value),
+                    parallelText = formatRate(parallel?.value),
+                    hideUnofficial = settings.hideUnofficialRate,
+                )
+            }
+            .launchIn(serviceScope)
     }
 
-    private fun buildNotification(official: String, parallel: String): Notification {
-        return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.notification_title))
-            .setContentText("Oficial: $official Bs/USD")
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentIntent(createContentIntent())
-            .setOngoing(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(buildNotificationText(official, parallel, false))
-            )
-            .build()
-    }
+    private fun formatRate(value: Double?): String =
+        value?.let { rate -> CurrencyFormatters.amount(rate) }
+            ?: getString(R.string.notification_value_missing)
 
     @SuppressLint("MissingPermission")
-    private fun updateNotification(official: String, parallel: String, hideUnofficial: Boolean) {
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+    private fun updateNotification(officialText: String, parallelText: String, hideUnofficial: Boolean) {
+        val contentText = if (hideUnofficial) {
+            getString(R.string.notification_text_official, officialText)
+        } else {
+            getString(R.string.notification_text_both, officialText, parallelText)
+        }
+        if (contentText == lastNotificationText) return
+
+        lastNotificationText = contentText
+        notificationManager.notify(
+            NOTIFICATION_ID,
+            buildNotification(contentText = contentText, expandedText = contentText),
+        )
+    }
+
+    private fun buildNotification(contentText: String, expandedText: String): Notification =
+        NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
-            .setContentText("Oficial: $official Bs/USD")
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentText(contentText)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(createContentIntent())
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setStyle(
-                NotificationCompat.BigTextStyle()
-                    .bigText(buildNotificationText(official, parallel, hideUnofficial))
-            )
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expandedText))
             .build()
-
-        notificationManager.notify(NOTIFICATION_ID, notification)
-    }
-
-    private fun buildNotificationText(
-        official: String,
-        parallel: String,
-        hideUnofficial: Boolean,
-    ): String {
-        return buildString {
-            append("Oficial: $official Bs/USD")
-            if (!hideUnofficial) {
-                append("\nParalelo: $parallel Bs/USD")
-            }
-        }
-    }
 
     companion object {
         private const val CHANNEL_ID = "rate_notification_channel"

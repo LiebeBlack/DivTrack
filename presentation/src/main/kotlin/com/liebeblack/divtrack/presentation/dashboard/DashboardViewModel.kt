@@ -121,7 +121,14 @@ class DashboardViewModel @Inject constructor(
     private fun observeParallelRatePreference() {
         viewModelScope.launch {
             observeSettings().collect { settings ->
-                _state.update { it.copy(showParallelRate = settings.showParallelRate) }
+                // «Ocultar tasa no oficial» promete esconder el paralelo de TODA la interfaz,
+                // no solo de la notificación: si solo se mirara `showParallelRate`, la
+                // tarjeta seguiría apareciendo con el interruptor de ocultar activado.
+                _state.update {
+                    it.copy(
+                        showParallelRate = settings.showParallelRate && !settings.hideUnofficialRate,
+                    )
+                }
             }
         }
     }

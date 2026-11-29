@@ -10,6 +10,7 @@ import com.liebeblack.divtrack.core.common.utils.ProviderIds
 import com.liebeblack.divtrack.core.database.DatabaseRebuildTracker
 import com.liebeblack.divtrack.core.database.datasource.RateLocalDataSource
 import com.liebeblack.divtrack.core.datastore.UserPreferencesDataSource
+import com.liebeblack.divtrack.core.datastore.model.UserPreferences
 import com.liebeblack.divtrack.core.network.monitor.ConnectivityObserver
 import com.liebeblack.divtrack.data.di.IoDispatcher
 import com.liebeblack.divtrack.data.mapper.toDailyCloseEntity
@@ -29,6 +30,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -89,7 +91,33 @@ class RateRepositoryImpl @Inject constructor(
      */
     private val lastKnownRates = MutableStateFlow<List<ExchangeRate>>(emptyList())
 
+    /**
+     * Tasas guardadas, ya con las tasas manuales de Ajustes aplicadas.
+     *
+     * La fusión vive aquí, y no en cada pantalla, porque el panel, la calculadora, la
+     * notificación persistente y el widget leen tasas por caminos distintos: si cada uno
+     * aplicara su propia regla, el mismo valor podría verse distinto en cada sitio.
+     */
     override fun observeRates(): Flow<List<ExchangeRate>> =
+        combine(
+            cachedRates(),
+            customRatePreferences(),
+        ) { rates, preferences -> rates.applyCustomRates(preferences) }
+            .flowOn(ioDispatcher)
+
+    /**
+     * Preferencias para el flujo de tasas, a prueba de archivo ilegible: si no se pueden leer,
+     * se emiten los valores por defecto (ninguna tasa manual) en vez de matar el colector del
+     * panel. El respaldo correcto es seguir mostrando las tasas guardadas, no quedarse mudo.
+     */
+    private fun customRatePreferences(): Flow<UserPreferences> =
+        preferencesDataSource.preferences.catch { throwable ->
+            if (throwable is CancellationException) throw throwable
+            logger.warn(TAG, "Preferencias ilegibles: se usan las tasas automáticas", throwable)
+            emit(UserPreferences())
+        }
+
+    private fun cachedRates(): Flow<List<ExchangeRate>> =
         localDataSource.observeCurrentRates()
             .map { entities ->
                 entities
@@ -119,7 +147,6 @@ class RateRepositoryImpl @Inject constructor(
                 emit(lastKnownRates.value)
             }
             .map { rates -> rates.ifEmpty { lastKnownRates.value } }
-            .flowOn(ioDispatcher)
 
     override fun observeCacheRebuild(): Flow<Boolean> = databaseRebuildTracker.rebuilt
 
@@ -172,7 +199,16 @@ class RateRepositoryImpl @Inject constructor(
      */
     override suspend fun getCurrentRate(source: RateSource): ExchangeRate? = withContext(ioDispatcher) {
         try {
-            localDataSource.currentRate(source.key)?.toDomain()
+            val stored = localDataSource.currentRate(source.key)?.toDomain()
+            val preferences = readPreferencesOrNull()
+            val custom = preferences?.customRateFor(source)
+            if (custom == null) {
+                stored
+            } else {
+                // Se conserva la edad de la comprobación guardada: el refresco al volver a la
+                // pantalla y el widget siguen sabiendo cuándo se miró la red por última vez.
+                customRate(source, custom, stored?.fetchedAtMillis ?: timeProvider.nowMillis())
+            }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (exception: Exception) {
@@ -186,9 +222,68 @@ class RateRepositoryImpl @Inject constructor(
      * Flow ligero que solo emite cuando cambia esa tasa específica.
      */
     override fun observeCurrentRate(source: RateSource): Flow<ExchangeRate?> =
-        localDataSource.observeCurrentRate(source.key)
-            .map { entity -> entity?.toDomain() }
+        combine(
+            localDataSource.observeCurrentRate(source.key).map { entity -> entity?.toDomain() },
+            customRatePreferences(),
+        ) { stored, preferences ->
+            preferences.customRateFor(source)?.let { custom ->
+                customRate(source, custom, stored?.fetchedAtMillis ?: timeProvider.nowMillis())
+            } ?: stored
+        }
             .flowOn(ioDispatcher)
+
+    /**
+     * Preferencias para una lectura puntual. Si el archivo no se puede leer, se sigue con el
+     * dato guardado en lugar de devolver `null`: una preferencia ilegible no puede dejar el
+     * widget sin tasa.
+     */
+    private suspend fun readPreferencesOrNull(): UserPreferences? = try {
+        preferencesDataSource.preferences.first()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (exception: Exception) {
+        logger.warn(TAG, "Preferencias ilegibles: se usa la tasa guardada", exception)
+        null
+    }
+
+    /**
+     * Tasa manual de una fuente, o `null` si el usuario no fijó ninguna.
+     *
+     * Semántica deliberada: una tasa manual **reemplaza el valor** y deja la tendencia plana
+     * (`previousClose = null`), porque un número escrito a mano no tiene cierre anterior de
+     * mercado con el que compararse. Sin marca de tiempo del proveedor (`updatedAtMillis =
+     * null`) para no fechar como "publicado" algo que publicó el usuario, y conservando
+     * `fetchedAtMillis` del dato guardado para que la regla de refresco siga funcionando.
+     */
+    private fun customRate(source: RateSource, value: Double, fetchedAtMillis: Long): ExchangeRate =
+        ExchangeRate(
+            source = source,
+            value = value,
+            previousClose = null,
+            providerId = ProviderIds.CUSTOM,
+            updatedAtMillis = null,
+            fetchedAtMillis = fetchedAtMillis,
+        )
+
+    private fun List<ExchangeRate>.applyCustomRates(preferences: UserPreferences): List<ExchangeRate> {
+        val customSources = RateSource.entries.mapNotNull { source ->
+            preferences.customRateFor(source)?.let { value -> source to value }
+        }
+        if (customSources.isEmpty()) return this
+
+        val nowMillis = timeProvider.nowMillis()
+        val bySource = associateBy { rate -> rate.source }.toMutableMap()
+        customSources.forEach { (source, value) ->
+            val stored = bySource[source]
+            bySource[source] = customRate(source, value, stored?.fetchedAtMillis ?: nowMillis)
+        }
+        return bySource.values.sortedBy { rate -> rate.source.displayOrder }
+    }
+
+    private fun UserPreferences.customRateFor(source: RateSource): Double? = when (source) {
+        RateSource.OFICIAL -> customOfficialRate
+        RateSource.PARALELO -> customParallelRate
+    }.takeIf { rate -> rate.isFinite() && rate > 0.0 }
 
     /**
      * Preferencia persistida, normalizada: `null` = orden automático.

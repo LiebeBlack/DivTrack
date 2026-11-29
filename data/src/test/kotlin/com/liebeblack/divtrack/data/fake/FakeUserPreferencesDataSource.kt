@@ -74,4 +74,24 @@ class FakeUserPreferencesDataSource(
     override suspend fun setCustomParallelRate(rate: Double) {
         state.value = state.value.copy(customParallelRate = rate)
     }
+
+    override suspend fun setBetaAppearanceEnabled(enabled: Boolean) {
+        state.value = state.value.copy(betaAppearanceEnabled = enabled)
+    }
+
+    override suspend fun setAppearanceDensity(density: String) {
+        state.value = state.value.copy(appearanceDensity = density)
+    }
+
+    override suspend fun setAppearanceTextScalePercent(percent: Int) {
+        state.value = state.value.copy(appearanceTextScalePercent = percent)
+    }
+
+    override suspend fun setAppearanceOledBlack(enabled: Boolean) {
+        state.value = state.value.copy(appearanceOledBlack = enabled)
+    }
+
+    override suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean) {
+        state.value = state.value.copy(appearanceShowSecondaryDetails = enabled)
+    }
 }

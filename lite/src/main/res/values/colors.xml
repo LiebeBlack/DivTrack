@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo de la ventana antes del primer fotograma de Compose (modo claro). -->
+    <color name="lite_window_background">#F7F5EF</color>
+    <color name="lite_icon_background">#0B7A50</color>
+</resources>

@@ -11,6 +11,8 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.liebeblack.divtrack.core.common.result.Result as DomainResult
+import com.liebeblack.divtrack.data.worker.isWorthRetrying
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.repository.RateRepository
 import dagger.assisted.Assisted
@@ -41,7 +43,7 @@ class RateWidgetWorker @AssistedInject constructor(
             // Ejecutar en dispatcher IO para no bloquear
             withContext(Dispatchers.IO) {
                 // Intentar refrescar desde la red; si no hay conexión, se usará la tasa en Room
-                rateRepository.refreshRates()
+                val refresh = rateRepository.refreshRates()
 
                 // Obtener tasa oficial (actualizada o de la base local)
                 val rate = rateRepository.getCurrentRate(RateSource.OFICIAL)
@@ -59,8 +61,11 @@ class RateWidgetWorker @AssistedInject constructor(
 
                     Result.success()
                 } else {
-                    // Sin datos: marcar como fallo temporal (reintentará)
-                    Result.retry()
+                    // Sin datos guardados: solo se reintenta lo que puede cambiar por esperar
+                    // (red, timeout, 5xx), la misma regla que el worker de tasas (ADR 22). Un
+                    // 404 o una respuesta ilegible dan el mismo resultado 30 s después.
+                    val error = (refresh as? DomainResult.Error)?.error
+                    if (error != null && error.isWorthRetrying()) Result.retry() else Result.failure()
                 }
             }
         } catch (e: CancellationException) {

@@ -31,11 +31,15 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import com.liebeblack.divtrack.domain.model.ThemeMode
+import com.liebeblack.divtrack.domain.model.UserSettings
+import com.liebeblack.divtrack.presentation.beta.BetaWelcomeScreen
 import com.liebeblack.divtrack.presentation.calculator.CalculatorRoute
 import com.liebeblack.divtrack.presentation.components.WelcomeScreen
 import com.liebeblack.divtrack.presentation.dashboard.DashboardRoute
 import com.liebeblack.divtrack.presentation.settings.SettingsRoute
 import com.liebeblack.divtrack.presentation.theme.DivTrackTheme
+import com.liebeblack.divtrack.presentation.theme.BetaAppearance
+import com.liebeblack.divtrack.presentation.theme.LocalBetaAppearance
 
 /**
  * Punto de entrada de la UI.
@@ -48,8 +52,8 @@ import com.liebeblack.divtrack.presentation.theme.DivTrackTheme
  */
 @Composable
 fun DivTrackApp(
-    appVersion: String = "",
     modifier: Modifier = Modifier,
+    appVersion: String = "",
     viewModel: AppViewModel = hiltViewModel(),
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -57,16 +61,29 @@ fun DivTrackApp(
     val welcomeCompleted = settings?.welcomeCompleted
     val isCompletingWelcome by viewModel.isCompletingWelcome.collectAsStateWithLifecycle()
     val welcomeSaveFailed by viewModel.welcomeSaveFailed.collectAsStateWithLifecycle()
+    // Memorizado: `DivTrackApp` se recompone por el estado de la bienvenida y no queremos
+    // construir un modelo nuevo (ni revalidar el CompositionLocal) sin un cambio real.
+    val appearance = remember(settings) {
+        settings?.toBetaAppearance() ?: BetaAppearance.Disabled
+    }
 
-    DivTrackTheme(themeMode = themeMode) {
+    DivTrackTheme(themeMode = themeMode, appearance = appearance) {
         Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (welcomeCompleted) {
                 true -> DivTrackNavigation(appVersion = appVersion)
-                false -> WelcomeScreen(
-                    isSaving = isCompletingWelcome,
-                    saveFailed = welcomeSaveFailed,
-                    onContinue = viewModel::completeWelcome,
-                )
+                false -> if (appearance.enabled) {
+                    BetaWelcomeScreen(
+                        isSaving = isCompletingWelcome,
+                        saveFailed = welcomeSaveFailed,
+                        onContinue = viewModel::completeWelcome,
+                    )
+                } else {
+                    WelcomeScreen(
+                        isSaving = isCompletingWelcome,
+                        saveFailed = welcomeSaveFailed,
+                        onContinue = viewModel::completeWelcome,
+                    )
+                }
                 null -> Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center,
@@ -78,8 +95,19 @@ fun DivTrackApp(
     }
 }
 
+/** Preferencias persistidas -> modelo que consume el tema. */
+private fun UserSettings.toBetaAppearance(): BetaAppearance = BetaAppearance(
+    enabled = betaAppearanceEnabled,
+    density = appearanceDensity,
+    textScalePercent = appearanceTextScalePercent,
+    oledBlack = appearanceOledBlack,
+    showSecondaryDetails = appearanceShowSecondaryDetails,
+)
+
 @Composable
 private fun DivTrackNavigation(appVersion: String) {
+    val appearance = LocalBetaAppearance.current
+
     // Back stack persistente: sobrevive a la rotación y a la muerte del proceso.
     val backStack = rememberNavBackStack(TopLevelDestination.start.key)
     val currentKey = backStack.lastOrNull() ?: TopLevelDestination.start.key
@@ -102,7 +130,14 @@ private fun DivTrackNavigation(appVersion: String) {
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             NavigationBar(
-                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                // En la beta la barra usa la superficie base: se funde con el lienzo y deja
+                // que el contenido sea el único protagonista. En la clásica conserva su
+                // contenedor, que es lo que separa la barra del fondo crema/obsidiana.
+                containerColor = if (appearance.enabled) {
+                    MaterialTheme.colorScheme.surface
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
                 tonalElevation = 0.dp,
             ) {
                 TopLevelDestination.ordered().forEach { destination ->

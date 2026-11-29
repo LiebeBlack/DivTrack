@@ -5,12 +5,15 @@
     <!--
       ============================ Permisos ============================
 
-      La app declara TRES permisos propios, y ninguno es peligroso: no hay ningún diálogo de
-      permiso en tiempo de ejecución.
+      La app declara sus propios permisos, y ninguno protege datos personales. El único que
+      pide confirmación al usuario es POST_NOTIFICATIONS, y solo si enciende la notificación
+      persistente.
 
         · INTERNET                -> consultar las APIs de tasas.
         · ACCESS_NETWORK_STATE    -> ConnectivityObserver, para no intentar red cuando no hay.
         · REQUEST_INSTALL_PACKAGES -> abrir el instalador del sistema con el APK descargado.
+        · POST_NOTIFICATIONS     -> notificación persistente (opcional, pedida en contexto).
+        · FOREGROUND_SERVICE(+_DATA_SYNC/_SPECIAL_USE) -> mantener viva esa notificación.
 
       Sobre REQUEST_INSTALL_PACKAGES, que antes faltaba y hacía imposible el botón «Instalar»:
       desde Android 8 (API 26) una app que apunta a API > 25 y entrega un APK al instalador
@@ -21,9 +24,9 @@
       sistema **y** en el ajuste «instalar apps desconocidas» de esta app (que
       `UpdateInstaller` comprueba antes de intentarlo, con `canRequestPackageInstalls()`).
 
-      La app NO pide ubicación, contactos, almacenamiento, cámara ni notificaciones. Si algún
-      día el APK muestra en "Permisos" algo que no sea de esta lista, viene de una librería y
-      hay que decidir si se acepta o se elimina con tools:node="remove".
+      La app NO pide ubicación, contactos, almacenamiento ni cámara. Si algún día el APK
+      muestra en "Permisos" algo que no sea de esta lista, viene de una librería y hay que
+      decidir si se acepta o se elimina con tools:node="remove".
 
       El resto del módulo de actualizaciones no añade nada: la descarga la hace el gestor de
       descargas del sistema y el APK se guarda en la carpeta privada de la app
@@ -56,8 +59,14 @@
 
     <!-- Permiso para servicio en primer plano (notificación persistente de tasas). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- Requerido por Android 14+ (targetSdk >= 34) para foregroundServiceType="dataSync". -->
+    <!-- Android 14+ exige el permiso del tipo concreto que declare el servicio. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!--
+      Tipo `specialUse`: la notificación solo muestra información; no descarga nada. Se usa en
+      Android 14+ porque `dataSync` tiene un techo de 6 horas cada 24 desde Android 15 y
+      apagaría una notificación pensada para quedarse.
+    -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Permiso para mostrar notificaciones (requerido para el servicio en primer plano). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -112,7 +121,6 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:label="@string/app_name"
             android:theme="@style/Theme.DivTrack.Starting"
             android:windowSoftInputMode="adjustNothing">
             <intent-filter>
@@ -141,11 +149,21 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
-        <!-- Servicio en primer plano para notificación persistente de tasas -->
+        <!--
+          Servicio en primer plano para la notificación persistente de tasas.
+
+          `dataSync|specialUse`: el código elige `specialUse` en API 34+ y `dataSync` en
+          31–33 (donde `specialUse` todavía no existe). Declarar los dos es lo que permite
+          compilar el mismo manifiesto para las tres versiones.
+        -->
         <service
             android:name=".service.RateNotificationService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Muestra las tasas de cambio vigentes en una notificación persistente" />
+        </service>
 
         <!-- Widget de tasas de cambio -->
         <receiver

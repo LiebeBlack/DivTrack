@@ -10,7 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.liebeblack.divtrack.domain.repository.SettingsRepository
 import com.liebeblack.divtrack.presentation.navigation.DivTrackApp
 import com.liebeblack.divtrack.service.RateNotificationService
@@ -39,6 +41,13 @@ class MainActivity : ComponentActivity() {
     ) { isGranted ->
         if (isGranted) {
             RateNotificationService.startService(applicationContext)
+        } else {
+            // Sin POST_NOTIFICATIONS el servicio no puede mostrar nada: se apaga la
+            // preferencia para que el interruptor no prometa una notificación que el sistema
+            // está bloqueando. Además evita volver a pedir el permiso en cada arranque.
+            lifecycleScope.launch {
+                settingsRepository.setEnablePersistentNotification(false)
+            }
         }
     }
 
@@ -48,25 +57,32 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         lifecycleScope.launch {
-            settingsRepository.observeSettings()
-                .map { it.enablePersistentNotification }
-                .distinctUntilChanged()
-                .collect { enabled ->
-                    if (enabled) {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            ContextCompat.checkSelfPermission(
-                                this@MainActivity,
-                                Manifest.permission.POST_NOTIFICATIONS,
-                            ) != PackageManager.PERMISSION_GRANTED
-                        ) {
-                            requestNotificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            // STARTED y no "mientras viva la Activity": arrancar un servicio en primer plano
+            // desde segundo plano lanza ForegroundServiceStartNotAllowedException en Android
+            // 12+. La preferencia se vuelve a leer al volver a primer plano.
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                settingsRepository.observeSettings()
+                    .map { settings -> settings.enablePersistentNotification }
+                    .distinctUntilChanged()
+                    .collect { enabled ->
+                        if (enabled) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                ContextCompat.checkSelfPermission(
+                                    this@MainActivity,
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                ) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                requestNotificationPermissionLauncher.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS,
+                                )
+                            } else {
+                                RateNotificationService.startService(applicationContext)
+                            }
                         } else {
-                            RateNotificationService.startService(applicationContext)
+                            RateNotificationService.stopService(applicationContext)
                         }
-                    } else {
-                        RateNotificationService.stopService(applicationContext)
                     }
-                }
+            }
         }
 
         // Se resuelve una sola vez, no en cada recomposición.

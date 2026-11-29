@@ -129,6 +129,12 @@ object ProviderIds {
     const val EXCHANGERATEAPI: String = "ExchangeRateAPI"
     const val DOLARVZLA: String = "DolarVZLA"
 
+    /**
+     * Id de procedencia cuando el usuario fija una tasa manual en Ajustes. No es un
+     * proveedor remoto: nunca entra en [ordered] ni se consulta por red.
+     */
+    const val CUSTOM: String = "Manual"
+
     /** Prioridad (menor = se consulta primero). Debe reflejar las constantes de red. */
     val providerPriority: Map<String, Int> = mapOf(
         DOLARAPI to 0,

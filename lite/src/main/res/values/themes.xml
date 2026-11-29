@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Tema mínimo: Compose pinta todo. Solo se fija el fondo de la ventana para que el
+      arranque no muestre un destello blanco antes del primer fotograma.
+    -->
+    <style name="Theme.DivTrackLite" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/lite_window_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+</resources>

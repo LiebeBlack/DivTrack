@@ -3,6 +3,7 @@ package com.liebeblack.divtrack.domain.repository
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
 import com.liebeblack.divtrack.domain.model.UserSettings
+import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import kotlinx.coroutines.flow.Flow
 
 /** Contrato de preferencias (tema, fuente, sincronización, proveedor preferido). */
@@ -34,4 +35,16 @@ interface SettingsRepository {
     suspend fun setCustomOfficialRate(rate: Double)
 
     suspend fun setCustomParallelRate(rate: Double)
+
+    // --- Apariencia beta (solo presentación) ---
+
+    suspend fun setBetaAppearanceEnabled(enabled: Boolean)
+
+    suspend fun setAppearanceDensity(density: AppearanceDensity)
+
+    suspend fun setAppearanceTextScalePercent(percent: Int)
+
+    suspend fun setAppearanceOledBlack(enabled: Boolean)
+
+    suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean)
 }

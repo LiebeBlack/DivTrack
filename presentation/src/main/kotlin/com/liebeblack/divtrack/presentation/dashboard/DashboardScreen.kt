@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.TrendDirection
 import com.liebeblack.divtrack.presentation.R
+import com.liebeblack.divtrack.presentation.beta.BetaDashboardScreen
 import com.liebeblack.divtrack.presentation.common.CollectEffects
 import com.liebeblack.divtrack.presentation.common.TopSnackbarHost
 import com.liebeblack.divtrack.presentation.common.asString
@@ -50,6 +51,7 @@ import com.liebeblack.divtrack.presentation.components.ErrorState
 import com.liebeblack.divtrack.presentation.components.RateCard
 import com.liebeblack.divtrack.presentation.components.SpreadChip
 import com.liebeblack.divtrack.presentation.theme.DivTrackThemeTokens
+import com.liebeblack.divtrack.presentation.theme.LocalBetaAppearance
 import com.liebeblack.divtrack.presentation.theme.Spacing
 
 /**
@@ -82,11 +84,19 @@ fun DashboardRoute(viewModel: DashboardViewModel = hiltViewModel()) {
         }
     }
 
-    DashboardScreen(
-        state = state,
-        snackbarHostState = snackbarHostState,
-        onIntent = onIntent,
-    )
+    if (LocalBetaAppearance.current.enabled) {
+        BetaDashboardScreen(
+            state = state,
+            snackbarHostState = snackbarHostState,
+            onIntent = onIntent,
+        )
+    } else {
+        DashboardScreen(
+            state = state,
+            snackbarHostState = snackbarHostState,
+            onIntent = onIntent,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

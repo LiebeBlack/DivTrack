@@ -34,6 +34,8 @@ include(":app")
 include(":domain")
 include(":data")
 include(":presentation")
+// APK independiente y mínimo: solo dólar oficial + calculadora.
+include(":lite")
 
 // --- Núcleo compartido ---
 include(":core:common")

@@ -15,7 +15,7 @@ import com.liebeblack.divtrack.core.common.error.DataError
  * versión necesita exactamente la misma, y tenerla duplicada era la forma segura de que las
  * dos versiones se separaran con el tiempo.
  */
-internal fun DataError.isWorthRetrying(): Boolean = when (this) {
+fun DataError.isWorthRetrying(): Boolean = when (this) {
     is DataError.Network, is DataError.Timeout -> true
 
     is DataError.Http -> code == HTTP_REQUEST_TIMEOUT ||

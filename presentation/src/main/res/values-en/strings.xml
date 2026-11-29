@@ -63,10 +63,37 @@
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <!-- Optional beta appearance -->
+    <string name="beta_appearance_title">New appearance (Beta)</string>
+    <string name="beta_appearance_helper">Try the redesigned interface. Turn this switch off to return to the current design.</string>
+    <string name="beta_customization_title">Customization</string>
+    <string name="beta_customization_helper">Tune the beta to your screen. None of this affects rates or calculations.</string>
+    <string name="beta_density">Density</string>
+    <string name="beta_density_comfortable">Comfortable</string>
+    <string name="beta_density_compact">Compact</string>
+    <string name="beta_text_scale">Text size</string>
+    <string name="beta_oled_title">Pure OLED black</string>
+    <string name="beta_oled_helper">True black background in dark mode. Saves battery on OLED screens.</string>
+    <string name="beta_details_title">Show secondary details</string>
+    <string name="beta_details_helper">Provider, update time, trend and legal notice.</string>
+    <string name="beta_badge">BETA</string>
+    <string name="beta_tagline">Clear rates. Confident decisions.</string>
+    <string name="beta_reset">Reset appearance</string>
+    <string name="beta_welcome_hint">You can turn this appearance on or off anytime in Settings.</string>
     <string name="settings_default_source">Default rate</string>
     <string name="settings_default_source_helper">Used when the calculator opens.</string>
     <string name="settings_show_parallel_rate">Show parallel rate</string>
     <string name="settings_show_parallel_rate_helper">Add the parallel rate and rate gap to the rates panel.</string>
+    <string name="settings_persistent_notification">Persistent notification</string>
+    <string name="settings_persistent_notification_helper">Shows current rates in an ongoing notification. The notification may use battery.</string>
+    <string name="settings_hide_unofficial_rate">Hide unofficial rate</string>
+    <string name="settings_hide_unofficial_rate_helper">Hides the parallel rate in both the interface and the persistent notification.</string>
+    <string name="settings_custom_rates">Custom rates</string>
+    <string name="settings_custom_rates_helper">Enter the rates manually. Leave the field empty (or 0) to use the automatic value.</string>
+    <string name="settings_custom_official_rate">Custom official rate</string>
+    <string name="settings_custom_parallel_rate">Custom parallel rate</string>
+    <string name="settings_custom_rate_automatic">Empty or 0 = automatic value</string>
+    <string name="settings_custom_rate_invalid">Enter a rate greater than 0, or leave the field empty</string>
     <string name="settings_provider">Preferred data source</string>
     <string name="settings_provider_helper">It is queried first when syncing; the other sources act as fallbacks.</string>
     <string name="provider_automatic">Auto</string>

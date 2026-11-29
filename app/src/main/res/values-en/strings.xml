@@ -3,9 +3,6 @@
     <string name="app_name">DivTrack</string>
 
     <!-- Installer messages: same reason as in values/strings.xml (nonTransitiveRClass=true). -->
-    <string name="settings_update_apk_missing">The downloaded file is no longer on the device</string>
-    <string name="settings_update_no_installer">No installer is available on this device</string>
-    <string name="settings_update_allow_install">Turn on «Allow from this source» and tap «Install update» again</string>
 
     <!-- Widget texts -->
     <string name="widget_title">Official Dollar</string>
@@ -19,4 +16,8 @@
     <string name="notification_channel_name">Exchange rates</string>
     <string name="notification_channel_description">Displays exchange rates in an ongoing notification</string>
     <string name="notification_title">DivTrack · Exchange rates</string>
+    <string name="notification_loading">Fetching rates…</string>
+    <string name="notification_value_missing">—</string>
+    <string name="notification_text_official">Official: %1$s Bs/USD</string>
+    <string name="notification_text_both">Official: %1$s Bs/USD\nParallel: %2$s Bs/USD</string>
 </resources>

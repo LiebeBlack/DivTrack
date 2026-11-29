@@ -25,4 +25,18 @@ data class UserSettings(
     val hideUnofficialRate: Boolean = false,
     val customOfficialRate: Double = 0.0,
     val customParallelRate: Double = 0.0,
+
+    /** Interfaz beta opcional. Solo cambia la presentación; los datos y la lógica son los mismos. */
+    val betaAppearanceEnabled: Boolean = false,
+
+    val appearanceDensity: AppearanceDensity = AppearanceDensity.COMFORTABLE,
+
+    /** 100, 115 o 130. Se aplica como escala adicional sobre la del sistema. */
+    val appearanceTextScalePercent: Int = 100,
+
+    /** Fondo negro puro en modo oscuro (pantallas OLED). */
+    val appearanceOledBlack: Boolean = false,
+
+    /** Muestra proveedor, fecha, tendencia y aviso legal en la beta. */
+    val appearanceShowSecondaryDetails: Boolean = true,
 )

@@ -68,6 +68,23 @@
     <string name="theme_system">Sistema</string>
     <string name="theme_light">Claro</string>
     <string name="theme_dark">Oscuro</string>
+    <!-- Apariencia beta (opcional) -->
+    <string name="beta_appearance_title">Nueva apariencia (Beta)</string>
+    <string name="beta_appearance_helper">Prueba la interfaz rediseñada. Puedes volver al diseño actual apagando este interruptor.</string>
+    <string name="beta_customization_title">Personalización</string>
+    <string name="beta_customization_helper">Ajusta la beta a tu pantalla. Nada de esto afecta a las tasas ni al cálculo.</string>
+    <string name="beta_density">Densidad</string>
+    <string name="beta_density_comfortable">Cómoda</string>
+    <string name="beta_density_compact">Compacta</string>
+    <string name="beta_text_scale">Tamaño del texto</string>
+    <string name="beta_oled_title">Negro OLED puro</string>
+    <string name="beta_oled_helper">Fondo negro real en modo oscuro. Ahorra batería en pantallas OLED.</string>
+    <string name="beta_details_title">Mostrar detalles secundarios</string>
+    <string name="beta_details_helper">Proveedor, fecha de actualización, tendencia y aviso legal.</string>
+    <string name="beta_badge">BETA</string>
+    <string name="beta_tagline">Tasas claras. Decisiones seguras.</string>
+    <string name="beta_reset">Restablecer apariencia</string>
+    <string name="beta_welcome_hint">Puedes activar o desactivar esta apariencia cuando quieras desde Ajustes.</string>
     <string name="settings_default_source">Tasa por defecto</string>
     <string name="settings_default_source_helper">Se usa al abrir la calculadora.</string>
     <string name="settings_show_parallel_rate">Mostrar tasa paralela</string>
@@ -77,9 +94,11 @@
     <string name="settings_hide_unofficial_rate">Ocultar tasa no oficial</string>
     <string name="settings_hide_unofficial_rate_helper">Oculta la tasa paralelo tanto en la interfaz como en la notificación persistente.</string>
     <string name="settings_custom_rates">Tasas personalizadas</string>
-    <string name="settings_custom_rates_helper">Edita manualmente los valores de las tasas. Deja en 0 para usar valores automáticos.</string>
+    <string name="settings_custom_rates_helper">Edita manualmente los valores de las tasas. Deja el campo vacío (o en 0) para usar el valor automático.</string>
     <string name="settings_custom_official_rate">Tasa oficial personalizada</string>
     <string name="settings_custom_parallel_rate">Tasa paralelo personalizada</string>
+    <string name="settings_custom_rate_automatic">Vacío o 0 = valor automático</string>
+    <string name="settings_custom_rate_invalid">Escribe una tasa mayor que 0, o deja el campo vacío</string>
     <string name="settings_provider">Fuente de datos preferida</string>
     <string name="settings_provider_helper">Se consulta primero al sincronizar; las demás fuentes actúan de respaldo.</string>
     <string name="provider_automatic">Auto</string>
@@ -166,11 +185,6 @@
     <string name="msg_cache_rebuilt">La base de datos local estaba dañada y se reconstruyó: las tasas guardadas volverán con la próxima sincronización</string>
     <string name="msg_providers_checked">Fuentes OK: %1$d de %2$d</string>
     <string name="settings_providers_check_failed">No se pudieron comprobar las fuentes. Intenta de nuevo</string>
-
-    <!-- ============================== Notificación persistente ============================== -->
-    <string name="notification_channel_name">Tasas de cambio</string>
-    <string name="notification_channel_description">Notificación persistente con las tasas actualizadas</string>
-    <string name="notification_title">DivTrack - Tasas</string>
 
     <!-- ============================== Errores de red ============================== -->
     <!--

@@ -5,6 +5,7 @@ import com.liebeblack.divtrack.core.datastore.model.UserPreferences
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
 import com.liebeblack.divtrack.domain.model.UserSettings
+import com.liebeblack.divtrack.domain.model.AppearanceDensity
 
 /**
  * DataStore (primitivos) -> dominio (enums). Este mapeo es la razón de que
@@ -25,4 +26,11 @@ internal fun UserPreferences.toDomain(): UserSettings = UserSettings(
     hideUnofficialRate = hideUnofficialRate,
     customOfficialRate = customOfficialRate,
     customParallelRate = customParallelRate,
+
+    betaAppearanceEnabled = betaAppearanceEnabled,
+    appearanceDensity = AppearanceDensity.fromStorage(appearanceDensity),
+    appearanceTextScalePercent = appearanceTextScalePercent
+        .takeIf { scale -> scale in UserPreferences.APPEARANCE_TEXT_SCALES } ?: 100,
+    appearanceOledBlack = appearanceOledBlack,
+    appearanceShowSecondaryDetails = appearanceShowSecondaryDetails,
 )

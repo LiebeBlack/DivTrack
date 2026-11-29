@@ -1,12 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Widget ultra-ligero: sin layouts anidados complejos para minimizar GPU en SystemUI -->
+<!--
+  Widget ligero: una sola columna, sin jerarquías profundas.
+
+  Presupuesto vertical: un widget 4x2 recibe ~110 dp. Con el diseño anterior (título, cifra,
+  fecha y botón apilados) el contenido medía ~142 dp y el botón podía quedar recortado en
+  lanzadores que entregan el mínimo. Aquí la fecha y el botón comparten fila y el total ronda
+  los 104 dp, así que entra completo incluso con la fuente del sistema al 130 %.
+
+  `autoSizeTextType` mantiene la cifra en una línea aunque el monto sea largo: baja hasta
+  16 sp antes de recortar. Es una función de TextView, no de RemoteViews, y minSdk es 31.
+-->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/widget_container"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:padding="16dp"
+    android:padding="12dp"
     android:background="@drawable/widget_background"
     android:gravity="center">
 
@@ -15,47 +25,69 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/widget_title"
-        android:textSize="12sp"
+        android:textSize="11sp"
         android:textColor="@color/widget_text_secondary"
         android:letterSpacing="0.04"
         android:textAllCaps="true"
         android:textStyle="bold"
-        android:layout_marginBottom="6dp" />
+        android:maxLines="1"
+        android:includeFontPadding="false"
+        android:layout_marginBottom="4dp" />
 
     <TextView
         android:id="@+id/widget_rate"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/widget_no_data"
-        android:textSize="26sp"
+        android:textSize="24sp"
         android:textColor="@color/widget_text_primary"
         android:textStyle="bold"
-        android:layout_marginBottom="4dp"
-        tools:text="36.50 Bs/USD" />
-
-    <TextView
-        android:id="@+id/widget_updated"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/widget_loading"
-        android:textSize="11sp"
-        android:textColor="@color/widget_text_secondary"
-        android:layout_marginBottom="10dp"
-        tools:text="Actualizado: 14:30" />
-
-    <TextView
-        android:id="@+id/widget_refresh"
-        android:layout_width="wrap_content"
-        android:layout_height="32dp"
-        android:text="@string/widget_refresh"
-        android:textSize="12sp"
-        android:textStyle="bold"
-        android:textColor="@color/widget_button_text"
         android:gravity="center"
-        android:minWidth="0dp"
-        android:minHeight="0dp"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp"
-        android:background="@drawable/widget_button_background" />
+        android:maxLines="1"
+        android:includeFontPadding="false"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="16sp"
+        android:autoSizeMaxTextSize="24sp"
+        android:autoSizeStepGranularity="1sp"
+        android:layout_marginBottom="2dp"
+        tools:text="36,50 Bs/USD" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical">
+
+        <TextView
+            android:id="@+id/widget_updated"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/widget_loading"
+            android:textSize="11sp"
+            android:textColor="@color/widget_text_secondary"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            tools:text="Actualizado: 14:30" />
+
+        <TextView
+            android:id="@+id/widget_refresh"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"
+            android:layout_marginStart="8dp"
+            android:text="@string/widget_refresh"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="@color/widget_button_text"
+            android:gravity="center"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:maxLines="1"
+            android:includeFontPadding="false"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:background="@drawable/widget_button_background" />
+    </LinearLayout>
 
 </LinearLayout>

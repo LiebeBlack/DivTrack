@@ -78,6 +78,7 @@ class CalculatorViewModel @Inject constructor(
     private val selectedSource = MutableStateFlow<RateSource?>(null)
     private val availableRates = MutableStateFlow(CalculatorRates())
     private val isSyncing = MutableStateFlow(false)
+    private val hideUnofficialRate = MutableStateFlow(false)
     private var syncJob: Job? = null
     private var syncRequestedByUser = false
 
@@ -113,13 +114,15 @@ class CalculatorViewModel @Inject constructor(
     val state: StateFlow<CalculatorUiState> = combine(
         calculationInputs,
         isSyncing,
-    ) { inputs, syncing ->
+        hideUnofficialRate,
+    ) { inputs, syncing, hideUnofficial ->
         buildState(
             input = inputs.input,
             direction = inputs.direction,
             requestedSource = inputs.source,
             rates = inputs.rates,
             isSyncing = syncing,
+            hideUnofficial = hideUnofficial,
         )
     }
         .flowOn(calculationDispatcher)
@@ -149,6 +152,9 @@ class CalculatorViewModel @Inject constructor(
             // esta sesión, su elección manda (el valor no nulo gana).
             observeSettings().collect { settings ->
                 if (selectedSource.value == null) selectedSource.value = settings.defaultSource
+                // Misma regla que el panel: ocultar la tasa no oficial la retira también del
+                // selector de la calculadora, no solo de la notificación.
+                hideUnofficialRate.value = settings.hideUnofficialRate
             }
         }
 
@@ -263,8 +269,13 @@ class CalculatorViewModel @Inject constructor(
         requestedSource: RateSource?,
         rates: CalculatorRates,
         isSyncing: Boolean,
+        hideUnofficial: Boolean,
     ): CalculatorUiState {
-        val options = rates.options
+        val options = if (hideUnofficial) {
+            rates.options.filterNot { option -> option.source == RateSource.PARALELO }
+        } else {
+            rates.options
+        }
 
         // La preferencia del usuario manda **solo si esa tasa existe hoy**: si el proveedor
         // no la ha publicado, caemos en la que sí está en lugar de dejar la calculadora

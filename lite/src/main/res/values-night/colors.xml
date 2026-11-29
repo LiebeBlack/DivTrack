@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      En modo noche el fondo de la ventana es obsidiana. Sin este recurso, el tema XML
+      pintaba el mismo fondo oscuro en claro y oscuro: en claro se veía un destello negro
+      antes del primer fotograma de Compose.
+    -->
+    <color name="lite_window_background">#070B09</color>
+</resources>

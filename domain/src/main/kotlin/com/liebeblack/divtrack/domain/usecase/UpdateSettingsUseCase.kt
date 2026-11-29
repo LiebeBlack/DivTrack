@@ -2,6 +2,7 @@ package com.liebeblack.divtrack.domain.usecase
 
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
+import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.repository.SettingsRepository
 import javax.inject.Inject
 
@@ -40,4 +41,19 @@ class UpdateSettingsUseCase @Inject constructor(
 
     suspend fun setCustomParallelRate(rate: Double) =
         repository.setCustomParallelRate(rate)
+
+    suspend fun setBetaAppearanceEnabled(enabled: Boolean) =
+        repository.setBetaAppearanceEnabled(enabled)
+
+    suspend fun setAppearanceDensity(density: AppearanceDensity) =
+        repository.setAppearanceDensity(density)
+
+    suspend fun setAppearanceTextScalePercent(percent: Int) =
+        repository.setAppearanceTextScalePercent(percent)
+
+    suspend fun setAppearanceOledBlack(enabled: Boolean) =
+        repository.setAppearanceOledBlack(enabled)
+
+    suspend fun setAppearanceShowSecondaryDetails(enabled: Boolean) =
+        repository.setAppearanceShowSecondaryDetails(enabled)
 }

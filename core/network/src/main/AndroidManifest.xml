@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  `AndroidConnectivityObserver` consulta `ConnectivityManager.activeNetwork` y
+  `getNetworkCapabilities`, y ambas exigen ACCESS_NETWORK_STATE. El permiso se declara aquí,
+  en el módulo que lo usa, y se fusiona en cada app que consuma :core:network (la completa y
+  Lite). Sin él, la llamada lanza SecurityException: el observador la captura y responde
+  "hay red", pero el manifiesto estaría mintiendo sobre lo que el código necesita.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+</manifest>
