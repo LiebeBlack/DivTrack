@@ -56,8 +56,8 @@ android {
         applicationId = "com.liebeblack.divtrack"
         minSdk = 31
         targetSdk = 37
-        versionCode = 478
-        versionName = "4.7.8"
+        versionCode = 479
+        versionName = "4.7.9"
 
         vectorDrawables {
             useSupportLibrary = true
