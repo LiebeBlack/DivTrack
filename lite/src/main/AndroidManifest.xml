@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  DivTrack Lite: aplicación independiente (otro applicationId) con dos cosas y nada más:
-  la tasa del dólar oficial y la calculadora.
+  DivTrack Lite: aplicación independiente (otro applicationId) con la tasa del dólar oficial,
+  sincronización silenciosa en segundo plano (WorkManager) y la calculadora.
 
-  Sin notificaciones, sin widget, sin ajustes y sin sincronización programada: no declara
-  POST_NOTIFICATIONS ni servicios en primer plano. Solo los dos permisos que necesita para
-  consultar las APIs y saber si hay red.
+  Sin notificaciones ni servicios en primer plano: no declara POST_NOTIFICATIONS. Solo los
+  permisos de red necesarios para consultar y guardar las tasas.
 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -20,6 +20,21 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.DivTrackLite"
         android:usesCleartextTraffic="false">
+
+        <!--
+          WorkManager con inicialización bajo demanda para que LiteApplication entregue
+          HiltWorkerFactory al RateSyncWorker.
+        -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
 
         <activity
             android:name=".MainActivity"

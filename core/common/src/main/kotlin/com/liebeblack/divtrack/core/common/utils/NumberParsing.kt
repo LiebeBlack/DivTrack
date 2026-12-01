@@ -40,19 +40,25 @@ object NumberParsing {
 
     /**
      * Sanea lo que el usuario teclea o pega: deja un único separador decimal (coma),
-     * como máximo [maxDecimals] decimales y descarta el resto de separadores de miles.
-     * Mantiene la coma final para poder seguir escribiendo decimales.
+     * como máximo [maxDecimals] decimales y [maxIntegerDigits] dígitos enteros, y descarta
+     * el resto de separadores de miles. Mantiene la coma final para poder seguir escribiendo
+     * decimales.
      */
-    fun sanitizeAmountInput(raw: String, maxDecimals: Int = 2): String {
+    fun sanitizeAmountInput(
+        raw: String,
+        maxDecimals: Int = 2,
+        maxIntegerDigits: Int = Int.MAX_VALUE,
+    ): String {
         val cleaned = raw.filter { it.isDigit() || it == '.' || it == ',' }
         if (cleaned.isEmpty()) return ""
 
-        val decimalIndex = decimalSeparatorIndex(cleaned)
+        val decimalIndex = decimalSeparatorIndexForSanitize(cleaned)
 
         val integerDigits = (if (decimalIndex >= 0) cleaned.substring(0, decimalIndex) else cleaned)
             .filter { it.isDigit() }
             .trimStart('0')
             .ifEmpty { "0" }
+            .take(maxIntegerDigits)
 
         if (decimalIndex < 0) return integerDigits
 
@@ -61,6 +67,27 @@ object NumberParsing {
             .take(maxDecimals)
 
         return "$integerDigits,$decimals"
+    }
+
+    /**
+     * Si el usuario ya escribió un separador decimal y vuelve a pulsar `,` o `.` (p. ej.
+     * `"12,5,"` o `"12,,"`), el primer separador no va seguido de 3 dígitos antes del
+     * siguiente separador, así que no es separador de miles: es el separador decimal real
+     * y los separadores posteriores se ignoran en lugar de multiplicar el importe por 10.
+     */
+    private fun decimalSeparatorIndexForSanitize(body: String): Int {
+        val separators = body.indices.filter { body[it] == '.' || body[it] == ',' }
+        if (separators.size <= 1) return decimalSeparatorIndex(body)
+
+        for (i in 0 until separators.lastIndex) {
+            val current = separators[i]
+            val next = separators[i + 1]
+            val digitsBetween = next - current - 1
+            if (digitsBetween != 3) {
+                return current
+            }
+        }
+        return decimalSeparatorIndex(body)
     }
 
     /** Convierte un valor calculado en texto editable (sin separador de miles). */

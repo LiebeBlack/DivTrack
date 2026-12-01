@@ -35,11 +35,11 @@ private val LiteDarkColors = darkColorScheme(
 )
 
 private val LiteLightColors = lightColorScheme(
-    primary = Color(0xFF0B7A50),
+    primary = Color(0xFF06633F),
     onPrimary = Color.White,
     primaryContainer = Color(0xFFCDEBDD),
     onPrimaryContainer = Color(0xFF082018),
-    secondary = Color(0xFF0B7A50),
+    secondary = Color(0xFF06633F),
     onSecondary = Color.White,
     tertiary = Color(0xFF8A5A00),
     onTertiary = Color.White,
@@ -51,7 +51,7 @@ private val LiteLightColors = lightColorScheme(
     onSurfaceVariant = Color(0xFF4A544C),
     surfaceContainer = Color(0xFFFFFFFF),
     surfaceContainerHigh = Color(0xFFF1EEE6),
-    outline = Color(0xFF7C8A80),
+    outline = Color(0xFF5D6B61),
     outlineVariant = Color(0xFFDBD6CA),
     error = Color(0xFFB3261E),
     surfaceTint = Color.Transparent,

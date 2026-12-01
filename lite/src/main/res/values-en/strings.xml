@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DivTrack Lite</string>
-    <string name="lite_tagline">The dollar and your calculator. Nothing else.</string>
+    <string name="lite_tagline">Official dollar and calculator</string>
     <string name="lite_official_label">Official dollar</string>
     <string name="lite_calculator_title">Calculator</string>
     <string name="lite_offline_cached">Offline: showing the last saved rate.</string>
-    <string name="lite_no_data">No saved rate. Connect and tap refresh.</string>
+    <string name="lite_sync_error_cached">Could not refresh: showing the last saved rate.</string>
+    <string name="lite_no_data">No saved rate. Connect and try again.</string>
     <string name="lite_disclaimer">Informational quote from public sources. DivTrack Lite is not an official entity.</string>
     <string name="rate_provider">Source: %1$s</string>
     <string name="rate_updated_at">Updated %1$s</string>
@@ -13,8 +14,21 @@
     <string name="calculator_amount_usd">Amount in dollars</string>
     <string name="calculator_amount_bs">Amount in bolivars</string>
     <string name="calculator_rate_line">Applied rate: %1$s per USD</string>
+    <string name="calculator_direction_usd_to_bs">USD → Bs.</string>
+    <string name="calculator_direction_bs_to_usd">Bs. → USD</string>
     <string name="result_mirror_bs">Total in bolivars</string>
     <string name="result_mirror_usd">Total in USD</string>
     <string name="action_swap_direction">Swap direction</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_copy">Copy</string>
     <string name="action_refresh">Refresh rate</string>
+    <string name="action_retry">Retry</string>
+    <string name="copy_done">Breakdown copied to clipboard</string>
+    <string name="copy_title">DIVTRACK LITE · CONVERSION</string>
+    <string name="copy_direction_usd_to_bs">Dollars → bolivars</string>
+    <string name="copy_direction_bs_to_usd">Bolivars → dollars</string>
+    <string name="copy_amount_usd">Entered amount: $%1$s</string>
+    <string name="copy_amount_bs">Entered amount: Bs. %1$s</string>
+    <string name="copy_rate">Official rate: %1$s per USD</string>
+    <string name="copy_total">TOTAL: $%1$s USD · %2$s</string>
 </resources>

@@ -56,6 +56,23 @@ class NumberParsingTest {
     }
 
     @Test
+    fun `el saneado ignora separadores duplicados sin alterar decimales existentes`() {
+        assertEquals("12,5", NumberParsing.sanitizeAmountInput("12,5,"))
+        assertEquals("12,5", NumberParsing.sanitizeAmountInput("12,5."))
+        assertEquals("12,", NumberParsing.sanitizeAmountInput("12,,"))
+        assertEquals("12,", NumberParsing.sanitizeAmountInput("12,."))
+        assertEquals("12,34", NumberParsing.sanitizeAmountInput("12,34,"))
+    }
+
+    @Test
+    fun `el saneado puede acotar la parte entera para evitar desbordamientos`() {
+        assertEquals(
+            "123456789012,34",
+            NumberParsing.sanitizeAmountInput("123456789012345,34", maxIntegerDigits = 12),
+        )
+    }
+
+    @Test
     fun `el formateo de entrada no usa separador de miles y es reversible`() {
         assertEquals("375,95", NumberParsing.formatForInput(375.95))
         assertEquals("100", NumberParsing.formatForInput(100.0))

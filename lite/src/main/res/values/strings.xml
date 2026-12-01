@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DivTrack Lite</string>
-    <string name="lite_tagline">El dólar y tu calculadora, sin más.</string>
+    <string name="lite_tagline">Dólar oficial y calculadora</string>
     <string name="lite_official_label">Dólar oficial</string>
     <string name="lite_calculator_title">Calculadora</string>
     <string name="lite_offline_cached">Sin conexión: se muestra la última tasa guardada.</string>
-    <string name="lite_no_data">Sin tasa guardada. Conéctate y pulsa actualizar.</string>
+    <string name="lite_sync_error_cached">No se pudo actualizar: se muestra la última tasa guardada.</string>
+    <string name="lite_no_data">Sin tasa guardada. Conéctate e inténtalo de nuevo.</string>
     <string name="lite_disclaimer">Cotización informativa de fuentes públicas. DivTrack Lite no es una entidad oficial.</string>
     <string name="rate_provider">Fuente: %1$s</string>
     <string name="rate_updated_at">Actualizado %1$s</string>
@@ -13,8 +14,21 @@
     <string name="calculator_amount_usd">Monto en dólares</string>
     <string name="calculator_amount_bs">Monto en bolívares</string>
     <string name="calculator_rate_line">Tasa aplicada: %1$s por USD</string>
+    <string name="calculator_direction_usd_to_bs">USD → Bs.</string>
+    <string name="calculator_direction_bs_to_usd">Bs. → USD</string>
     <string name="result_mirror_bs">Total en bolívares</string>
     <string name="result_mirror_usd">Total en USD</string>
     <string name="action_swap_direction">Invertir dirección</string>
+    <string name="action_clear">Limpiar</string>
+    <string name="action_copy">Copiar</string>
     <string name="action_refresh">Actualizar tasa</string>
+    <string name="action_retry">Reintentar</string>
+    <string name="copy_done">Desglose copiado al portapapeles</string>
+    <string name="copy_title">DIVTRACK LITE · CONVERSIÓN</string>
+    <string name="copy_direction_usd_to_bs">Dólares → bolívares</string>
+    <string name="copy_direction_bs_to_usd">Bolívares → dólares</string>
+    <string name="copy_amount_usd">Monto ingresado: $%1$s</string>
+    <string name="copy_amount_bs">Monto ingresado: Bs. %1$s</string>
+    <string name="copy_rate">Tasa oficial: %1$s por USD</string>
+    <string name="copy_total">TOTAL: $%1$s USD · %2$s</string>
 </resources>
