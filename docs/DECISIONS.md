@@ -494,9 +494,13 @@ conocimiento tiene que vivir encapsulado en su provider.
    las dos tasas están resueltas. La preferencia vive en DataStore (`preferred_provider_id`,
    cadena vacía = automático) y el dominio solo ve `null` o un id de `ProviderIds`.
 
-4. **Diagnóstico real en Ajustes.** `testProviders()` consulta las tres APIs de verdad, sin
-   escribir nada: una respuesta HTTP "sana" sin pares utilizables cuenta como caída. La UI
-   muestra qué tasa trajo cada fuente y "Fuentes OK: X de Y".
+4. **Diagnóstico real en Ajustes.** `testProviders()` consulta las tres APIs de verdad: una
+   respuesta HTTP "sana" sin pares utilizables cuenta como caída. La UI muestra qué tasa
+   trajo cada fuente y "Fuentes OK: X de Y". Desde el cambio de "última actualización", la
+   comprobación además **guarda** lo que respondió bien con la hora actual (`fetchedAt`),
+   aunque el valor sea el mismo: comprobar es leer la tasa, no un simulacro. La fuente que
+   falla conserva su dato y su hora, y la precedencia entre proveedores es la del refresco
+   (`ProviderRegistry.testAllRates` reutiliza el mismo acumulador).
 
 5. **Solo-wifi.** El trabajo periódico acepta `wifiOnly` y usa `NetworkType.UNMETERED`.
 

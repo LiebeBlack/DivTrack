@@ -60,7 +60,6 @@ import com.liebeblack.divtrack.presentation.common.CollectEffects
 import com.liebeblack.divtrack.presentation.common.TopSnackbarHost
 import com.liebeblack.divtrack.presentation.common.asString
 import com.liebeblack.divtrack.presentation.common.labelRes
-import com.liebeblack.divtrack.presentation.common.openUrl
 import com.liebeblack.divtrack.presentation.components.SegmentedSelector
 import com.liebeblack.divtrack.presentation.components.SettingsSwitchRow
 import com.liebeblack.divtrack.presentation.theme.Spacing
@@ -335,7 +334,9 @@ private fun ProviderStatusRow(status: ProviderStatus, modifier: Modifier = Modif
     // La edad del dato es parte del diagnóstico: "OK" con un dato de ayer es justamente
     // el caso del banco que dejó de publicar, y así se lee.
     val lastUpdatedText = status.lastUpdatedAtMillis?.let { millis ->
-        runCatching { CurrencyFormatters.timestamp(Instant.ofEpochMilli(millis)) }.getOrNull()
+        // `publishedAt` y no `timestamp`: el oficial llega fechado a medianoche y "30 sep ·
+        // 00:00" haría creer que el BCV publicó a esa hora.
+        runCatching { CurrencyFormatters.publishedAt(Instant.ofEpochMilli(millis)) }.getOrNull()
     }
 
     Surface(

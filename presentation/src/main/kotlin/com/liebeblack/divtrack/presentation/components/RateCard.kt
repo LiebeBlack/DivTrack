@@ -58,6 +58,7 @@ fun RateCard(
     deltaText: String?,
     providerText: String,
     updatedAtText: String?,
+    checkedAtText: String? = null,
     accentColor: Color,
     modifier: Modifier = Modifier,
     isStale: Boolean = false,
@@ -264,6 +265,31 @@ fun RateCard(
                         },
                         textAlign = TextAlign.Center,
                         maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+
+                if (checkedAtText != null) {
+                    // Después de la publicación, no antes: primero CUÁNDO cambió la tasa y luego
+                    // cuándo la comprobó la app, que es el orden en que se leen los dos datos.
+                    // Esta línea es la que se mueve en cada comprobación con éxito, incluso
+                    // cuando el valor (y la fecha del proveedor) no cambian.
+                    Spacer(
+                        modifier = Modifier.height(
+                            if (updatedAtText != null || isStale) Spacing.xs else Spacing.sm,
+                        ),
+                    )
+                    Text(
+                        text = checkedAtText,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isHero) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            colors.parallelMuted
+                        },
+                        textAlign = TextAlign.Center,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }

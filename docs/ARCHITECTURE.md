@@ -211,6 +211,10 @@ Piezas que hacen que ese atajo no se vuelva en contra:
   reintentos pueden alargar el spinner más de la cuenta.
 - Un fallo de red no toca los datos guardados: la UI conserva las tasas de Room y su edad real,
   que es la degradación honesta (ver ADR 31).
+- Una comprobación con éxito (refresco normal o botón "Comprobar fuentes" de Ajustes) escribe
+  las fuentes que respondieron con la hora actual, aunque el valor no haya cambiado: "Comprobada"
+  avanza siempre, y la fecha de publicación del proveedor ("Actualizada") nunca se reescribe.
+  La fuente que falla conserva su dato y su hora.
 
 ---
 

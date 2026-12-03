@@ -26,6 +26,16 @@ data class RateUiModel(
     val updatedAtText: String?,
 
     /**
+     * Cuándo comprobó la app esta tasa, ya formateado.
+     *
+     * Va aparte de [updatedAtText] porque son dos cosas distintas y el usuario las necesita
+     * las dos: el oficial lo publica el BCV una vez al día (o cada varios), así que "publicada
+     * el 30 sep" puede convivir con "comprobada hoy a las 21:01". Con solo la primera, una
+     * tasa de hace tres días parece no haberse comprobado nunca.
+     */
+    val checkedAtText: String?,
+
+    /**
      * Cuándo la app trajo este valor de la red.
      *
      * Es distinto de [updatedAtText], que cuenta cuándo lo publicó el proveedor: aquí
@@ -85,7 +95,12 @@ internal fun ExchangeRate.toRateUiModel(nowMillis: Long): RateUiModel = RateUiMo
     trend = trend,
     isStale = isStale(nowMillis),
     providerText = providerId,
+    // `publishedAt` y no `timestamp`: si el proveedor solo mandó el día (el oficial llega como
+    // medianoche), se pinta la fecha sin inventar una hora de publicación.
     updatedAtText = updatedAtMillis?.let { millis ->
+        runCatching { CurrencyFormatters.publishedAt(Instant.ofEpochMilli(millis)) }.getOrNull()
+    },
+    checkedAtText = fetchedAtMillis.takeIf { millis -> millis > 0L }?.let { millis ->
         runCatching { CurrencyFormatters.timestamp(Instant.ofEpochMilli(millis)) }.getOrNull()
     },
     fetchedAtMillis = fetchedAtMillis,

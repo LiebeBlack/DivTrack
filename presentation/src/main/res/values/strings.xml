@@ -31,7 +31,8 @@
     <string name="rate_provider">Fuente: %1$s</string>
     <string name="rate_unavailable">Tasa oficial no disponible</string>
     <string name="rate_loading_provider">Consultando fuentes oficiales…</string>
-    <string name="rate_updated_at">Actualizado %1$s</string>
+    <string name="rate_updated_at">Actualizada %1$s</string>
+    <string name="rate_checked_at">Comprobada %1$s</string>
     <string name="rate_stale_warning">Este dato no se ha actualizado</string>
     <string name="spread_title">Diferencia con el oficial</string>
     <string name="spread_value">%1$s por encima del oficial (%2$s)</string>

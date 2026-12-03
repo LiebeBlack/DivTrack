@@ -40,6 +40,19 @@ data class ProviderFetchOutcome(
 )
 
 /**
+ * Resultado del diagnóstico de fuentes, con las tasas que respondieron.
+ *
+ * [rates] existe para que el diagnóstico pueda **persistirse**: comprobar una fuente es una
+ * lectura real, así que si respondió con un valor válido la app ya sabe la tasa del momento y
+ * no hay razón para tirarla. Va aparte de [diagnostics] porque la pantalla de Ajustes solo
+ * necesita el estado de cada fuente.
+ */
+data class ProviderTestOutcome(
+    val diagnostics: ProviderDiagnostics,
+    val rates: List<ResolvedRate>,
+)
+
+/**
  * Orquesta el multi-proveedor con tres reglas:
  *
  * 1. **La resolución es por tasa, no por proveedor**. Entre proveedores normales gana el
@@ -105,14 +118,40 @@ class ProviderRegistry @Inject constructor(
      * Una conexión "sana" que devuelve JSON sin pares utilizables cuenta como fallida.
      */
     suspend fun testAll(preferredProviderId: String? = null): ProviderDiagnostics =
+        testAllRates(preferredProviderId).diagnostics
+
+    /**
+     * Diagnóstico completo: consulta TODAS las fuentes —también las de circuito abierto,
+     * porque el usuario pidió expresamente saber cómo están— y devuelve el estado de cada una
+     * con la marca de tiempo del dato más reciente que trajo, junto a las tasas que respondieron,
+     * ya resueltas con la MISMA precedencia que una pasada normal: autoridad declarada por
+     * fuente (ADR 40) y, si ninguna la reclama, la marca de tiempo más reciente.
+     *
+     * La resolución se delega a [PassAccumulator] a propósito: así "comprobar fuentes" no puede
+     * dejar guardado un valor que un refresco habría descartado, ni elegir otra fuente para el
+     * oficial que la que elegiría el panel.
+     */
+    suspend fun testAllRates(preferredProviderId: String? = null): ProviderTestOutcome =
         coroutineScope {
             val order = orderFor(preferredProviderId)
-            val statuses = order.map { provider -> async { probe(provider) } }.awaitAll()
+            val probes = order.map { provider -> async { provider to probe(provider) } }.awaitAll()
 
             // Cierra circuitos de los que respondieron bien (recuperación del breaker).
-            statuses.filter { it.isOk }.forEach { markSuccess(it.providerId) }
+            probes.forEach { (_, probe) ->
+                if (probe.status.isOk) markSuccess(probe.status.providerId)
+            }
 
-            ProviderDiagnostics(statuses = statuses)
+            val accumulator = PassAccumulator(timeProvider.nowMillis())
+            probes.forEach { (provider, probe) ->
+                probe.remoteSet?.let { remoteSet ->
+                    accumulator.record(provider, kotlin.Result.success(remoteSet))
+                }
+            }
+
+            ProviderTestOutcome(
+                diagnostics = ProviderDiagnostics(statuses = probes.map { (_, probe) -> probe.status }),
+                rates = accumulator.toOutcome().rates,
+            )
         }
 
     /** Orden efectivo de consulta: preferido primero, resto por prioridad base. */
@@ -272,7 +311,7 @@ class ProviderRegistry @Inject constructor(
     }
 
     /** Sondeo de un proveedor para el diagnóstico: cómo quedó, qué trajo y de cuándo. */
-    private suspend fun probe(provider: RateProvider): ProviderStatus {
+    private suspend fun probe(provider: RateProvider): ProbeResult {
         return try {
             val remoteSet = provider.fetchLatest()
             val sources = remoteSet.rates
@@ -280,26 +319,45 @@ class ProviderRegistry @Inject constructor(
                 .map { it.sourceKey }
                 .distinct()
             val lastUpdatedAt = remoteSet.rates.mapNotNull { it.updatedAtMillis }.maxOrNull()
-            ProviderStatus(
-                providerId = provider.id,
-                isOk = remoteSet.rates.isNotEmpty(),
-                sources = sources,
-                lastUpdatedAtMillis = lastUpdatedAt,
-                error = null,
+            ProbeResult(
+                status = ProviderStatus(
+                    providerId = provider.id,
+                    // "Sana" exige al menos una tasa que la app sepa usar: un 200 con un
+                    // envoltorio de error o con claves raras es una caída, no un éxito (es la
+                    // misma regla que aplica `PassAccumulator.record` en el refresco).
+                    isOk = sources.isNotEmpty(),
+                    sources = sources,
+                    lastUpdatedAtMillis = lastUpdatedAt,
+                    error = null,
+                ),
+                // Se conserva la respuesta entera (no solo las claves) para poder guardarla.
+                remoteSet = remoteSet,
             )
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (exception: Exception) {
             logger.warn(TAG, "Diagnóstico: ${provider.id} no respondió: ${exception.message}", exception)
-            ProviderStatus(
-                providerId = provider.id,
-                isOk = false,
-                sources = emptyList(),
-                lastUpdatedAtMillis = null,
-                error = ProviderFailure(providerId = provider.id, error = errorMapper.map(exception)),
+            ProbeResult(
+                status = ProviderStatus(
+                    providerId = provider.id,
+                    isOk = false,
+                    sources = emptyList(),
+                    lastUpdatedAtMillis = null,
+                    error = ProviderFailure(
+                        providerId = provider.id,
+                        error = errorMapper.map(exception),
+                    ),
+                ),
+                remoteSet = null,
             )
         }
     }
+
+    /** Estado de un sondeo y, si respondió, su respuesta para persistirla. */
+    private class ProbeResult(
+        val status: ProviderStatus,
+        val remoteSet: RemoteRateSet?,
+    )
 
     /**
      * `true` si todavía tiene sentido gastar otro proveedor: falta una tasa, o una de las

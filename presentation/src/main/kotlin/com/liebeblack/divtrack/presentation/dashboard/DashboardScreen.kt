@@ -204,6 +204,9 @@ fun DashboardScreen(
                         updatedAtText = officialRate?.updatedAtText?.let { updated ->
                             stringResource(R.string.rate_updated_at, updated)
                         },
+                        checkedAtText = officialRate?.checkedAtText?.let { checked ->
+                            stringResource(R.string.rate_checked_at, checked)
+                        },
                         isStale = officialRate?.isStale == true,
                         accentColor = colors.officialAccent,
                         isHero = true,
@@ -225,6 +228,9 @@ fun DashboardScreen(
                                 providerText = stringResource(R.string.rate_provider, rate.providerText),
                                 updatedAtText = rate.updatedAtText?.let { updated ->
                                     stringResource(R.string.rate_updated_at, updated)
+                                },
+                                checkedAtText = rate.checkedAtText?.let { checked ->
+                                    stringResource(R.string.rate_checked_at, checked)
                                 },
                                 isStale = rate.isStale,
                                 accentColor = colors.parallelAccent,

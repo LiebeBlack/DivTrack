@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -360,7 +359,6 @@ private fun ResultRow(
     } else {
         MaterialTheme.typography.titleMedium.tabular()
     }
-    val valueStyle = remember(emphasize) { baseStyle }
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -401,11 +399,11 @@ private fun ResultRow(
             Text(
                 text = value,
                 modifier = Modifier.fillMaxWidth(),
-                style = valueStyle.copy(
+                style = baseStyle.copy(
                     fontSize = resultFontSize.sp,
                     lineHeight = (resultFontSize * 1.15f).sp,
-                    fontWeight = if (emphasize) FontWeight.ExtraBold else valueStyle.fontWeight,
-                    letterSpacing = if (emphasize) (-0.8).sp else valueStyle.letterSpacing,
+                    fontWeight = if (emphasize) FontWeight.ExtraBold else baseStyle.fontWeight,
+                    letterSpacing = if (emphasize) (-0.8).sp else baseStyle.letterSpacing,
                 ),
                 color = valueColor,
                 textAlign = TextAlign.Center,

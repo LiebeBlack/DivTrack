@@ -18,6 +18,7 @@ import com.liebeblack.divtrack.data.mapper.toDailyCloseEntity
 import com.liebeblack.divtrack.data.mapper.toDomain
 import com.liebeblack.divtrack.data.mapper.toEntity
 import com.liebeblack.divtrack.data.provider.ProviderRegistry
+import com.liebeblack.divtrack.data.provider.ResolvedRate
 import com.liebeblack.divtrack.domain.model.ExchangeRate
 import com.liebeblack.divtrack.domain.model.ProviderDiagnostics
 import com.liebeblack.divtrack.domain.model.ProviderFailure
@@ -70,6 +71,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  *    mitad, un `IllegalStateException` de Room, un archivo de preferencias ilegible) también
  *    sale como [Result.Error] tipado: arriba solo hay ViewModels, y una excepción sin dueño
  *    ahí sí se convierte en una caída de la app.
+ * 8. **Una comprobación con éxito mueve la hora de comprobación, aunque el valor no cambie.**
+ *    Si los proveedores responden con datos válidos, todas las fuentes devueltas se escriben con
+ *    `fetchedAtMillis = ahora`, incluso cuando el número es idéntico al guardado: lo que cambió
+ *    es que se comprobó, y eso la UI lo muestra ("Comprobada …"). Vale igual para el refresco y
+ *    para el botón de diagnóstico de Ajustes; lo que NUNCA se reescribe es la fecha de
+ *    publicación del proveedor (`updatedAtMillis`), que no la decide la app.
  */
 @Singleton
 class RateRepositoryImpl @Inject constructor(
@@ -194,7 +201,9 @@ class RateRepositoryImpl @Inject constructor(
      */
     override suspend fun testProviders(): ProviderDiagnostics = withContext(ioDispatcher) {
         try {
-            providerRegistry.testAll(preferredProviderId())
+            val outcome = providerRegistry.testAllRates(preferredProviderId())
+            persistCheckedRates(outcome.rates)
+            outcome.diagnostics
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (exception: Exception) {
@@ -215,6 +224,53 @@ class RateRepositoryImpl @Inject constructor(
                     )
                 },
             )
+        }
+    }
+
+    /**
+     * Guarda lo que el diagnóstico acertó, con la hora de **esta** comprobación.
+     *
+     * Una fuente que responde con un valor válido es una lectura real: no hay razón para
+     * descartarla solo porque la pidió el botón de Ajustes. La escritura pasa por
+     * `commitRateSync` (misma transacción que un refresco) y la precedencia ya la resolvió
+     * `ProviderRegistry.testAllRates`, así que aquí solo se traduce a entidades.
+     *
+     * Reglas que se respetan a propósito:
+     * - Solo se escriben las fuentes que respondieron. La que falló conserva su valor y su
+     *   `fetchedAt` viejo: no se comprobó, y decir "comprobada hace un minuto" sería mentira.
+     * - Se escribe aunque el valor sea idéntico al guardado, porque lo que hay que mover es la
+     *   hora de la comprobación, no el número.
+     * - Un fallo de escritura no rompe el diagnóstico: la pantalla de Ajustes tiene que poder
+     *   informar de salud de red aunque Room esté caído.
+     */
+    private suspend fun persistCheckedRates(rates: List<ResolvedRate>) {
+        if (rates.isEmpty()) return
+
+        val epochDay = timeProvider.today().toEpochDay()
+        val checkedAtMillis = timeProvider.nowMillis()
+        val trend = readTrendContext(epochDay)
+        val entities = rates.mapNotNull { resolved ->
+            val source = RateSource.fromKey(resolved.rate.sourceKey) ?: return@mapNotNull null
+            resolved.rate.toEntity(
+                providerId = resolved.providerId,
+                previousClose = trend.previousCloseFor(source, resolved.rate.value),
+                fetchedAtMillis = checkedAtMillis,
+            )
+        }
+        if (entities.isEmpty()) return
+
+        try {
+            localDataSource.commitRateSync(
+                rates = entities,
+                closes = entities.map { entity -> entity.toDailyCloseEntity(epochDay) },
+            )
+            // Hay datos nuevos en Room: el aviso de reconstrucción deja de ser cierto también
+            // cuando la primera escritura llega por el diagnóstico (caché vacía, sin sync).
+            databaseRebuildTracker.markRecovered()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (exception: Exception) {
+            logger.warn(TAG, "El diagnóstico no pudo guardar las tasas comprobadas", exception)
         }
     }
 

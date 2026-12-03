@@ -10,6 +10,7 @@
     <string name="lite_disclaimer">Informational quote from public sources. DivTrack Lite is not an official entity.</string>
     <string name="rate_provider">Source: %1$s</string>
     <string name="rate_updated_at">Updated %1$s</string>
+    <string name="rate_checked_at">Checked %1$s</string>
     <string name="rate_stale_warning">The source is not publishing new data</string>
     <string name="calculator_amount_usd">Amount in dollars</string>
     <string name="calculator_amount_bs">Amount in bolivars</string>

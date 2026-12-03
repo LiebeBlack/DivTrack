@@ -52,7 +52,10 @@ class RateWidgetWorker @AssistedInject constructor(
                     // Guardar en cache usando singleton (instantáneo, sin bloqueos)
                     WidgetDataManager.getInstance(context).saveRate(
                         rate = rate.value,
-                        timestamp = rate.updatedAtMillis ?: rate.fetchedAtMillis,
+                        // Hora de la COMPROBACIÓN, no la de publicación del proveedor: el
+                        // oficial llega fechado a medianoche, así que el widget mostraba
+                        // "Actualizado 00:00" aunque la comprobación fuera de las 21:01.
+                        timestamp = rate.fetchedAtMillis,
                         source = rate.providerId,
                     )
 

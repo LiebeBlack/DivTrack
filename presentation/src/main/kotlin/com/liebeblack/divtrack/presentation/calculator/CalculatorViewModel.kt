@@ -316,7 +316,7 @@ class CalculatorViewModel @Inject constructor(
 
     /** Marca de tiempo del proveedor, en el formato es-VE de la app; vacío si falla. */
     private fun formatUpdatedAt(millis: Long): String =
-        runCatching { CurrencyFormatters.timestamp(Instant.ofEpochMilli(millis)) }.getOrDefault("")
+        runCatching { CurrencyFormatters.publishedAt(Instant.ofEpochMilli(millis)) }.getOrDefault("")
 
     private fun List<ExchangeRate>.toCalculatorRates(): CalculatorRates = CalculatorRates(
         options = map { rate ->

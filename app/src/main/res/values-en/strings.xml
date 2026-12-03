@@ -9,7 +9,7 @@
     <string name="widget_description">Displays the official dollar rate and last update time</string>
     <string name="widget_loading">Loading…</string>
     <string name="widget_refresh">Refresh</string>
-    <string name="widget_updated">Updated: %1$s</string>
+    <string name="widget_updated">Checked: %1$s</string>
     <string name="widget_no_data">No data</string>
 
     <!-- Persistent notification texts -->

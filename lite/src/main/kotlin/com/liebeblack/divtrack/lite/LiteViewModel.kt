@@ -55,6 +55,8 @@ data class LiteUiState(
     val valueText: String = "—",
     val providerText: String? = null,
     val updatedAtText: String? = null,
+    /** Cuándo comprobó la app la tasa ("Comprobada 30 sep · 21:01"). */
+    val checkedAtText: String? = null,
     val isStale: Boolean = false,
     val hasRate: Boolean = false,
     val isLoading: Boolean = true,
@@ -247,7 +249,10 @@ class LiteViewModel @Inject constructor(
         return LiteUiState(
             valueText = rate?.let { CurrencyFormatters.bolivars(it.value) } ?: "—",
             providerText = rate?.providerId,
-            updatedAtText = rate?.updatedAtMillis?.let(::formatTimestamp),
+            // `publishedAt` no inventa una hora cuando el proveedor solo manda el día.
+            updatedAtText = rate?.updatedAtMillis?.let(::formatPublishedAt),
+            checkedAtText = rate?.fetchedAtMillis?.takeIf { millis -> millis > 0L }
+                ?.let(::formatTimestamp),
             isStale = rate?.isStale(timeProvider.nowMillis()) == true,
             hasRate = rate != null,
             isLoading = isLoading,
@@ -263,6 +268,9 @@ class LiteViewModel @Inject constructor(
 
     private fun formatTimestamp(millis: Long): String? =
         runCatching { CurrencyFormatters.timestamp(Instant.ofEpochMilli(millis)) }.getOrNull()
+
+    private fun formatPublishedAt(millis: Long): String? =
+        runCatching { CurrencyFormatters.publishedAt(Instant.ofEpochMilli(millis)) }.getOrNull()
 
     private data class RateInputs(
         val rate: ExchangeRate?,

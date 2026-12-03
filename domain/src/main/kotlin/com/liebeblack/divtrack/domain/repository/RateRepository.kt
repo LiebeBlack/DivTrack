@@ -15,9 +15,11 @@ import kotlinx.coroutines.flow.Flow
  *   escribe y sigue funcionando sin conexión.
  * - [refreshRates] intenta la red; si responde, escribe en Room (lo que re-emite a la UI);
  *   si falla, NO toca los datos y devuelve [Result.Error] para que la UI avise.
- * - [testProviders] consulta cada fuente sin escribir nada: es el diagnóstico de la
- *   pantalla de Ajustes y una conexión que responde JSON sin pares utilizables cuenta
- *   como fallida, no como sana.
+ * - [testProviders] consulta cada fuente: es el diagnóstico de la pantalla de Ajustes y una
+ *   conexión que responde JSON sin pares utilizables cuenta como fallida, no como sana.
+ *   Si una fuente responde con un valor válido, ese valor se guarda con la hora de la
+ *   comprobación —aunque no haya cambiado— y la UI muestra la hora nueva; la fuente que
+ *   falla conserva su dato y su hora anteriores.
  */
 interface RateRepository {
 

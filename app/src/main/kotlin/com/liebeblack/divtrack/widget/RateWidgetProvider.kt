@@ -12,6 +12,7 @@ import com.liebeblack.divtrack.R
 import com.liebeblack.divtrack.core.common.utils.AppConstants
 import com.liebeblack.divtrack.core.common.utils.CurrencyFormatters
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -142,7 +143,23 @@ class RateWidgetProvider : AppWidgetProvider() {
             .ofPattern("HH:mm", Locale.forLanguageTag(AppConstants.LOCALE_TAG))
             .withZone(ZoneId.of(AppConstants.TIME_ZONE_ID))
 
-        private fun formatTime(instant: Instant): String = timeFormat.format(instant)
+        /** Misma zona y convención que el panel, con la fecha cuando no es de hoy. */
+        private val appZone: ZoneId = ZoneId.of(AppConstants.TIME_ZONE_ID)
+
+        private val dateTimeFormat: DateTimeFormatter = DateTimeFormatter
+            .ofPattern("d MMM · HH:mm", Locale.forLanguageTag(AppConstants.LOCALE_TAG))
+            .withZone(appZone)
+
+        /**
+         * Solo la hora si la comprobación es de hoy; si no, día y hora. Un widget que dice
+         * "Actualizado 09:00" para un dato de anteayer es peor que no poner nada.
+         */
+        private fun formatTime(instant: Instant): String =
+            if (instant.atZone(appZone).toLocalDate() == LocalDate.now(appZone)) {
+                timeFormat.format(instant)
+            } else {
+                dateTimeFormat.format(instant)
+            }
 
         /**
          * Actualiza todos los widgets activos (llamado cuando cambia la tasa global).

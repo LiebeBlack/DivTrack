@@ -9,7 +9,8 @@
     <string name="lite_no_data">Sin tasa guardada. Conéctate e inténtalo de nuevo.</string>
     <string name="lite_disclaimer">Cotización informativa de fuentes públicas. DivTrack Lite no es una entidad oficial.</string>
     <string name="rate_provider">Fuente: %1$s</string>
-    <string name="rate_updated_at">Actualizado %1$s</string>
+    <string name="rate_updated_at">Actualizada %1$s</string>
+    <string name="rate_checked_at">Comprobada %1$s</string>
     <string name="rate_stale_warning">La fuente no publica datos nuevos</string>
     <string name="calculator_amount_usd">Monto en dólares</string>
     <string name="calculator_amount_bs">Monto en bolívares</string>

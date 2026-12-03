@@ -5,6 +5,7 @@ import java.text.DecimalFormatSymbols
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.time.LocalTime
 import java.util.Locale
 
 /**
@@ -27,6 +28,9 @@ object CurrencyFormatters {
 
     private val timestampFormatter: DateTimeFormatter =
         DateTimeFormatter.ofPattern("d MMM · HH:mm", locale).withZone(zone)
+
+    private val dateFormatter: DateTimeFormatter =
+        DateTimeFormatter.ofPattern("d MMM", locale).withZone(zone)
 
     private val groupedFormatters = formatterCache()
     private val plainFormatters = formatterCache()
@@ -52,6 +56,25 @@ object CurrencyFormatters {
 
     /** "30 sep · 21:01" en hora de Venezuela. */
     fun timestamp(instant: Instant): String = timestampFormatter.format(instant)
+
+    /** "30 sep" en hora de Venezuela. */
+    fun shortDate(instant: Instant): String = dateFormatter.format(instant)
+
+    /**
+     * Cuándo publicó el proveedor la tasa, en su forma más honesta.
+     *
+     * El BCV no publica a medianoche: cuando la marca cae exactamente en las 00:00 de
+     * Venezuela, el proveedor solo mandó el **día** (`2026-09-30T00:00:00-04:00` es el cierre
+     * del 30, no una publicación a las 00:00). Pintar "30 sep · 00:00" hacía creer que el
+     * valor cambió a esa hora, así que en ese caso se muestra solo la fecha. El paralelo sí
+     * trae hora real intra día y conserva "30 sep · 21:01".
+     */
+    fun publishedAt(instant: Instant): String =
+        if (instant.atZone(zone).toLocalTime() == LocalTime.MIDNIGHT) {
+            shortDate(instant)
+        } else {
+            timestamp(instant)
+        }
 
     private fun formatterCache(): ThreadLocal<MutableMap<Int, DecimalFormat>> =
         object : ThreadLocal<MutableMap<Int, DecimalFormat>>() {

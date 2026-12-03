@@ -198,6 +198,7 @@ internal fun LiteScreen(
                     textAlign = TextAlign.Center,
                 )
             }
+
         }
     }
 }
@@ -279,6 +280,15 @@ private fun OfficialRateCard(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            state.checkedAtText?.let { checked ->
+                Text(
+                    text = stringResource(R.string.rate_checked_at, checked),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
             }

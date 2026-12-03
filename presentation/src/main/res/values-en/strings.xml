@@ -27,6 +27,7 @@
     <string name="rate_unavailable">Official rate unavailable</string>
     <string name="rate_loading_provider">Checking official sources…</string>
     <string name="rate_updated_at">Updated %1$s</string>
+    <string name="rate_checked_at">Checked %1$s</string>
     <string name="rate_stale_warning">This figure has not been updated</string>
     <string name="spread_title">Difference from the official rate</string>
     <string name="spread_value">%1$s above the official rate (%2$s)</string>
