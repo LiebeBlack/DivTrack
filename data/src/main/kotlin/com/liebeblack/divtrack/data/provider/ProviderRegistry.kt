@@ -381,6 +381,13 @@ class ProviderRegistry @Inject constructor(
         authoritativeSourcesByProvider[providerId]?.contains(sourceKey) == true
 
     /**
+     * Igual que la regla interna, expuesta para quien persiste: al decidir si un dato nuevo
+     * reemplaza al guardado hay que saber si el guardado venía de la referencia de su fuente.
+     */
+    fun isAuthoritative(providerId: String, sourceKey: String): Boolean =
+        isAuthoritativeSource(providerId, sourceKey)
+
+    /**
      * `true` cuando el recién llegado sirve aunque no traiga hora.
      *
      * [isNewer] exige que el candidato tenga hora, así que una fuente que responda en vivo sin

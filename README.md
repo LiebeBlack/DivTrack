@@ -84,10 +84,12 @@ Lo que sigue se comprobó **ejecutando** cosas, no asumiendo:
 :app              Application (Hilt + WorkManager), MainActivity, recursos, R8.
 ```
 
-Fuera de ese grafo hay un **subproyecto Gradle independiente**, con su propio
-`settings.gradle.kts`: `lite/` (DivTrack Lite), una app Java + XML de una sola pantalla que
-publica la tasa BCV sin Compose ni librerías de terceros. Se compila desde la raíz con
-`./gradlew -p lite :app:assembleRelease`; el workflow principal ya no la incluye.
+`:lite` (DivTrack Lite) es el **segundo producto**, dentro del mismo grafo Gradle: un módulo
+con su propio `applicationId` (`com.liebeblack.divtrack.lite`) y una sola pantalla en Compose
+con la tasa oficial y la calculadora. Reutiliza `:domain`, `:data` y `:core:common`, pero no
+`:presentation`, así que se queda sin navegación, ajustes, bienvenida, notificación ni widget.
+Se compila con `./gradlew :lite:assembleRelease` y CI publica su APK junto al de la app
+completa, con la misma versión visible y su propio `versionCode`.
 
 Dirección de dependencias, **impuesta por Gradle** y no por convención:
 
@@ -117,7 +119,7 @@ cp local.properties.example local.properties   # opcional: personaliza las URLs 
 ./gradlew :app:assembleDebug                   # APK de depuración
 ./gradlew testDebugUnitTest :domain:test :core:common:test   # tests JVM
 ./gradlew :app:assembleRelease -PcomposeMetrics=true         # R8 + shrinkResources + APKs por ABI
-./gradlew -p lite :app:assembleRelease                       # DivTrack Lite (subproyecto aparte)
+./gradlew :lite:assembleRelease                              # DivTrack Lite (APK único, misma versión)
 ```
 
 Sin `local.properties` **también compila**: las URLs base caen a los endpoints públicos
@@ -420,7 +422,7 @@ Lo que esta pasada dejó **verificado leyendo**, sin ejecutar nada:
 |---|---|
 | Textos | 116 claves en es-VE y en inglés, con el mismo juego en los dos archivos (eran 118; se retiraron las dos de estado vacío) |
 | Tests | 82 funciones `@Test` en el repo (49 en la última corrida verificada) |
-| Estructura | 124 archivos Kotlin con `package` = ruta (los de `lite/` son Java y viven en su subproyecto) |
+| Estructura | 124 archivos Kotlin con `package` = ruta, incluido `:lite`, que es un módulo del mismo grafo |
 | Referencias colgantes | 0 tras los borrados: `observe()`, `netUsdText`, `netBsText`, `EmptyState`, `lastSyncAtMillis`, `setLastSyncAt`, `Sky`, `SkyDeep` y `Spacing.xxl` no aparecen en ningún archivo |
 | Documentación | `ARCHITECTURE.md` decía "Retrofit dual", "2 Retrofit" y "7 casos de uso" (son tres proveedores, tres Retrofit y ocho casos de uso); `docs/index.html` hablaba de 79 claves y 24 ADR; el README apuntaba a `web/index.html`, que no existe (la web es `docs/index.html`), y no mencionaba DivTrack Lite en ninguna parte |
 
@@ -556,8 +558,8 @@ con la interfaz clásica. Toda la preferencia vive en DataStore (`beta_appearanc
 
 `:lite` es una app **independiente**, no un *flavor*: tiene su propio `applicationId`
 (`com.liebeblack.divtrack.lite`), su propio icono y una sola pantalla con la tasa oficial y la
-calculadora. No incluye pestañas, ajustes, bienvenida, notificaciones, widget ni sincronización
-programada, y solo declara `INTERNET` y `ACCESS_NETWORK_STATE`.
+calculadora. No incluye pestañas, ajustes, bienvenida, notificaciones ni widget, y solo declara
+`INTERNET` y `ACCESS_NETWORK_STATE`.
 
 Reutiliza `:domain`, `:data` y `:core:common` (mismos proveedores, misma caché Room y la misma
 aritmética que la app completa), pero **no** depende de `:presentation`: su UI son dos
@@ -568,7 +570,8 @@ composables propias. Se compila con el mismo Gradle:
 ./gradlew :lite:assembleRelease
 ```
 
-El workflow principal publica únicamente la app completa; Lite es un APK aparte.
+CI publica los dos productos en el mismo release: los tres APKs por ABI de la app completa y
+uno único de Lite (`DivTrack-Lite-<versión>.apk`), todos con la misma versión visible.
 
 ---
 

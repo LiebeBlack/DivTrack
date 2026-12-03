@@ -15,12 +15,14 @@ error de compilación.
 :data             (Android library)  repositorios, orquestación multi-proveedor, WorkManager
 :presentation     (Android library)  Compose + MVI + tema + Navigation 3
 :app              (Android app)      Application, MainActivity, recursos, R8
+:lite             (Android app)      segundo producto: tasa oficial + calculadora, sin :presentation
 ```
 
-Además, `lite/` es un **subproyecto Gradle independiente** (Java + XML, API 14+) que publica la
-tasa BCV y que se compila aparte con `./gradlew -p lite :app:assembleRelease`. No forma parte de estos
-ocho módulos: tiene su propio `settings.gradle.kts` y no comparte código con el grafo principal
-(ADR 27).
+`:lite` es el **segundo producto**, un módulo más de este grafo: `applicationId` propio
+(`com.liebeblack.divtrack.lite`), una sola pantalla en Compose y dependencias a `:domain`,
+`:data` y `:core:common`, sin `:presentation`. Se compila con `./gradlew :lite:assembleRelease`
+y CI publica sus dos APKs (la app completa por ABI y el de Lite, único) en el mismo release y
+con la misma versión visible (ADR 27).
 
 ```
 :app ─▶ :presentation ─▶ :domain ◀─ :data ─▶ :core:network
@@ -215,6 +217,14 @@ Piezas que hacen que ese atajo no se vuelva en contra:
   las fuentes que respondieron con la hora actual, aunque el valor no haya cambiado: "Comprobada"
   avanza siempre, y la fecha de publicación del proveedor ("Actualizada") nunca se reescribe.
   La fuente que falla conserva su dato y su hora.
+- Ninguna escritura puede dejar guardado un dato **más viejo** que el que ya estaba. Si el
+  proveedor autoritativo del oficial no responde y el respaldo trae un cierre de hace días,
+  comprobar fuentes conserva el valor guardado y solo mueve su hora de comprobación (ver
+  `RateRepositoryImpl.keepNewest` y ADR 43).
+- Room es la única fuente de verdad también para las **superficies del sistema**: el widget
+  coloca la tasa guardada en `SharedPreferences` y se repinta en cuanto Room emite, y la
+  notificación persistente observa los mismos flujos. No hay una segunda ruta que refresque
+  el widget por su cuenta ni un temporizador propio que pueda desincronizarlos.
 
 ---
 

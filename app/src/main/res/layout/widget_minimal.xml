@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Widget minimal: cifra y hora, sin títulos ni botones.
+
+  Fondo semitransparente y una sola columna centrada. El `autoSizeTextType` conserva la cifra
+  en una línea al reducir el widget a 1x1 o al subir la fuente del sistema: es una función de
+  TextView (minSdk 31), no de RemoteViews.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widget_minimal_container"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="10dp"
+    android:background="@drawable/widget_minimal_background"
+    android:gravity="center">
+
+    <TextView
+        android:id="@+id/widget_minimal_rate"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/widget_no_data"
+        android:textSize="26sp"
+        android:textColor="@color/widget_text_primary"
+        android:textStyle="bold"
+        android:gravity="center"
+        android:maxLines="1"
+        android:includeFontPadding="false"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="14sp"
+        android:autoSizeMaxTextSize="28sp"
+        android:autoSizeStepGranularity="1sp"
+        tools:text="36,50 Bs/USD" />
+
+    <TextView
+        android:id="@+id/widget_minimal_checked"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/widget_loading"
+        android:textSize="10sp"
+        android:textColor="@color/widget_text_secondary"
+        android:gravity="center"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:includeFontPadding="false"
+        tools:text="14:30" />
+
+</LinearLayout>

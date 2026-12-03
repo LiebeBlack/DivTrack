@@ -550,28 +550,33 @@ tenga que mirar la hora en la pantalla.
 
 ---
 
-## 27. DivTrack Lite: un subproyecto aparte, no un sabor del principal
+## 27. DivTrack Lite: un producto aparte, no un sabor del principal
 
-**Decisión.** `lite/` es un proyecto Gradle **independiente** (su propio
-`settings.gradle.kts`), con Java + XML, `minSdk 14` y una sola pantalla que publica la tasa
-USD/VES del BCV con respaldos identificados (DolarAPI y ER-API). No comparte código con el
-grafo principal y se compila con `./gradlew -p lite :app:assembleRelease` desde la raíz.
+**Decisión.** `lite/` es un **módulo** del mismo grafo Gradle (`include(":lite")`), no un
+*flavor* de `:app`. Tiene su propio `applicationId` (`com.liebeblack.divtrack.lite`), su icono
+y su manifiesto, pero comparte `:domain`, `:data` y `:core:common`
+(mismos proveedores, misma caché Room, misma aritmética) y **no** depende de `:presentation`:
+su pantalla son dos composables propias, sin navegación, ajustes, bienvenida, notificación ni
+widget. `minSdk 31`, como el principal.
 
-**Motivo.** El objetivo de Lite es otro: equipos antiguos donde Compose, Room y las librerías
-de AndroidX modernas no son una opción. Meterlo como *flavor* del módulo `:app` habría obligado
-a que todo el proyecto principal adoptara su `minSdk` y su estilo de UI; separarlo permite que
-desaparezca sin tocar una línea del principal (y viceversa).
+**Motivo.** El objetivo de Lite es otro: quien solo quiere la tasa oficial y la calculadora.
+Meterlo como *flavor* obligaría a que ambos compartieran recursos, manifiesto y grafo de
+navegación; un módulo aparte le permite desaparecer sin tocar una línea del principal (y
+viceversa) y le impide heredar la superficie de la app completa por accidente.
 
-**Consecuencia honesta.** Los dos APK se publican juntos desde el mismo CI, con nombres de
-paquete distintos (`com.liebeblack.divtrack` y `com.liebeblack.divtrack.lite`), y el flujo de
-release **verifica la firma y el `applicationId` de cada uno** antes de subirlos. La
-contrapartida es que `lite/` no participa del wrapper ni del catálogo de versiones del
-principal: sus versiones de AGP y Kotlin viven en su propio `build.gradle.kts` y hay que
-subirlas a mano si se quiere ir al día.
+**Consecuencia honesta.** Los dos APKs se publican juntos, con la **misma versión visible** y
+`versionCode` independiente, y el flujo de release verifica la firma y el `applicationId` de
+cada uno antes de subirlos. La contrapartida es que la versión de Lite vive en su propio
+`build.gradle.kts`: el incremento de versión de CI escribe en los dos archivos y una edición
+manual debe tocar ambos.
 
-**Por qué no se documentó antes.** El subproyecto existía y CI lo compilaba, pero ni el README
-ni `docs/index.html` lo mencionaban; quien llegara al repositorio solo veía la app principal.
-Queda documentado aquí, en el README y en la web del proyecto.
+**Corrección (2026-12).** Esta ADR describía Lite como un subproyecto Java + XML con su propio
+`settings.gradle.kts`, y afirmaba que CI lo compilaba. Ninguna de las dos cosas era cierta ya:
+Lite es Kotlin + Compose dentro del grafo, y el workflow solo ejecutaba `:app:assembleRelease`,
+así que **su APK no aparecía ni en los artefactos ni en los releases de GitHub**. Se corrigió
+el flujo: compila `:app` y `:lite` en el mismo paso, versiona los dos archivos, sube el APK de
+Lite como `DivTrack-Lite-<versión>.apk` y falla si falta o si su `applicationId`/versión no
+son los esperados (ver ADR 44).
 
 ---
 
@@ -1223,3 +1228,75 @@ botón sólido resuelve contraste y área táctil sin añadir un componente nuev
 
 **Coste.** Se pierden dos funciones que existían; las ADR 5 y 32 quedan marcadas como
 retiradas. Sin dependencias nuevas ni cambios de esquema.
+
+---
+
+## 43. Comprobar fuentes no puede retroceder la tasa, y el widget sigue a Room
+
+**Contexto.** Dos fallos del mismo origen: rutas que escriben o pintan la tasa al margen de
+la resolución de la pasada.
+
+1. El botón "Comprobar fuentes" consulta **todos** los proveedores y persiste lo que
+   respondan. El ADR 40 hace autoritativo a DolarAPI para el oficial, pero esa regla se
+   aplicaba solo dentro de una pasada: si DolarAPI fallaba y el respaldo devolvía un oficial
+   de hace tres días, ese valor **sustituía** en Room a uno más nuevo ya guardado, y la
+   pantalla lo presentaba como recién comprobado. El refresco normal tenía el mismo agujero
+   frente a lo ya almacenado.
+2. El widget solo se actualizaba desde su trabajo periódico de tres horas. Comprobar fuentes
+   (o refrescar desde el panel) dejaba la app al día y el widget con la hora anterior.
+
+**Decisión.**
+
+- `RateRepositoryImpl.keepNewest` decide fila por fila entre lo que llega y lo guardado, con
+  la misma lógica que la pasada: gana el dato con fecha de publicación posterior; si es
+  anterior, no pisa nunca; si trae fecha y lo guardado no, gana el que trae fecha; y con
+  fechas iguales manda la referencia declarada de la fuente (ADR 40). Cuando se conserva el
+  valor guardado **sí** se actualiza `fetchedAtMillis`, porque la fuente se miró.
+  Se aplica a las dos rutas de escritura (`refreshRates` y `testProviders`), así que
+  persistir es idempotente frente a lecturas peores vinieran de donde vinieran.
+- `ProviderRegistry.isAuthoritative` expone la regla de autoridad que ya usaba la pasada, en
+  lugar de duplicarla en el repositorio.
+- `WidgetUpdater` es el único camino que deja una tasa en el widget (preferencias + aviso al
+  `AppWidgetProvider`). Lo usan el worker y una observación de `observeCurrentRate` en
+  `DivTrackApplication`, que vive lo que vive el proceso: cualquier escritura de Room en la
+  tasa oficial repinta el widget en el acto. La notificación persistente ya lo hacía porque
+  observa los mismos flujos del repositorio.
+
+**Por qué.** La hora de comprobación es una promesa, y prometer "comprobado ahora" un dato de
+hace tres días es peor que no comprobar. Y una superficie del sistema que se actualiza tres
+horas más tarde contradice lo que la app acaba de decirle al usuario.
+
+**Coste.** Hay una consulta más por escritura (`currentRates`) para decidir la fusión, y un
+colector de Room durante la vida del proceso (una sola consulta, invalidación dirigida por
+Room). La guardia no distingue "el proveedor corrigió su dato con la misma fecha": eso se
+acepta como es. Sin dependencias nuevas ni cambios de esquema.
+
+---
+
+## 44. El release publica los dos productos, y el CI falla si falta uno
+
+**Contexto.** DivTrack Lite existe desde la ADR 27, pero el workflow solo compilaba `:app`:
+ni los artefactos de la corrida ni el GitHub Release contenían su APK, y su `versionCode`
+seguía en 1 porque el paso de versión solo reescribía `app/build.gradle.kts`. Para el usuario
+que abre el repositorio, Lite simplemente no existía.
+
+**Decisión.**
+
+- El paso de versión lee y reescribe **los dos** `build.gradle.kts`: misma `versionName`
+  visible para ambos APKs (se publican juntos) y `versionCode` independiente, porque son dos
+  aplicaciones instalables por separado.
+- El build de release compila `:app:assembleRelease :lite:assembleRelease` (y el *fallback*
+  sin secretos, los dos en debug). Una corrida no puede producir solo uno de los dos.
+- El job de release verifica el APK de Lite igual que los de la app: `apksigner verify`,
+  `applicationId` esperado (`com.liebeblack.divtrack.lite`, `.lite.debug` en debug) y
+  `versionName` igual a la versión del release. Se copia como
+  `DivTrack-Lite-<versión>.apk` y entra en `SHA256SUMS.txt`.
+- Si Lite no produjo APK, o produjo más de uno (no tiene split por ABI), el job falla en vez
+  de publicar un release incompleto en silencio.
+
+**Por qué.** Un producto que se compila sin publicarse es la peor variante: se mantiene, se
+rompe y nadie lo ve. El release es el contrato de distribución del repositorio, así que la
+verificación tiene que ser la misma para los dos APKs.
+
+**Coste.** Dos APKs por release y un archivo más que versionar en cada incremento. Lite no
+tiene splits por ABI, así que su único APK pesa como uno de los de la app (~3,1 MB con R8).

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Minimal: superficie semitransparente, sin borde. El lanzador aporta el fondo y la cifra
+     manda; un borde de 1 dp aquí solo añadía ruido visual. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/widget_minimal_background" />
+    <corners android:radius="24dp" />
+</shape>

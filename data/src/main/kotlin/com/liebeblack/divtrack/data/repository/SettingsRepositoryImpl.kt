@@ -2,10 +2,10 @@ package com.liebeblack.divtrack.data.repository
 
 import com.liebeblack.divtrack.core.datastore.UserPreferencesDataSource
 import com.liebeblack.divtrack.data.mapper.toDomain
+import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.model.ThemeMode
 import com.liebeblack.divtrack.domain.model.UserSettings
-import com.liebeblack.divtrack.domain.model.AppearanceDensity
 import com.liebeblack.divtrack.domain.repository.SettingsRepository
 import javax.inject.Inject
 import javax.inject.Singleton

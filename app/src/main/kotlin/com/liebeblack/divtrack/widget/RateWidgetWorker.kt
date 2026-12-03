@@ -15,19 +15,21 @@ import com.liebeblack.divtrack.core.common.result.Result as DomainResult
 import com.liebeblack.divtrack.data.worker.isWorthRetrying
 import com.liebeblack.divtrack.domain.model.RateSource
 import com.liebeblack.divtrack.domain.repository.RateRepository
+import com.liebeblack.divtrack.domain.repository.SettingsRepository
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedInject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /**
- * Worker de WorkManager para actualizar el widget cada 3 horas.
+ * Worker de WorkManager que mantiene frescos los tres widgets cada 3 horas.
  *
  * Optimizaciones:
  * - Restricciones: solo ejecuta con internet y batería suficiente
- * - Limpieza inmediata de memoria tras ejecución
+ * - Una sola pasada de red para los tres widgets (la caché es compartida)
  * - Sin Foreground Services ni AlarmManager
  * - Single execution por periodo para evitar duplicados
  */
@@ -36,6 +38,7 @@ class RateWidgetWorker @AssistedInject constructor(
     @Assisted private val context: Context,
     @Assisted params: WorkerParameters,
     private val rateRepository: RateRepository,
+    private val settingsRepository: SettingsRepository,
 ) : CoroutineWorker(context, params) {
 
     override suspend fun doWork(): Result {
@@ -45,22 +48,23 @@ class RateWidgetWorker @AssistedInject constructor(
                 // Intentar refrescar desde la red; si no hay conexión, se usará la tasa en Room
                 val refresh = rateRepository.refreshRates()
 
-                // Obtener tasa oficial (actualizada o de la base local)
-                val rate = rateRepository.getCurrentRate(RateSource.OFICIAL)
+                // Una lectura de ambas tasas (con las manuales aplicadas) en lugar de dos
+                // consultas por fuente: el widget detallado necesita el paralelo y el clásico
+                // no, pero comparten la misma caché.
+                val rates = rateRepository.observeRates().first()
+                val official = rates.firstOrNull { rate -> rate.source == RateSource.OFICIAL }
 
-                if (rate != null) {
-                    // Guardar en cache usando singleton (instantáneo, sin bloqueos)
-                    WidgetDataManager.getInstance(context).saveRate(
-                        rate = rate.value,
-                        // Hora de la COMPROBACIÓN, no la de publicación del proveedor: el
-                        // oficial llega fechado a medianoche, así que el widget mostraba
-                        // "Actualizado 00:00" aunque la comprobación fuera de las 21:01.
-                        timestamp = rate.fetchedAtMillis,
-                        source = rate.providerId,
-                    )
+                if (official != null) {
+                    val settings = settingsRepository.observeSettings().first()
+                    // Mismo criterio que la notificación y el panel: si el usuario oculta el
+                    // paralelo, el widget detallado no debe seguir enseñándolo.
+                    val parallel = if (settings.showParallelRate && !settings.hideUnofficialRate) {
+                        rates.firstOrNull { rate -> rate.source == RateSource.PARALELO }
+                    } else {
+                        null
+                    }
 
-                    // Actualizar widget UI
-                    RateWidgetProvider.updateAllWidgets(context)
+                    WidgetUpdater.publish(context, official = official, parallel = parallel)
 
                     Result.success()
                 } else {
@@ -115,14 +119,14 @@ class RateWidgetWorker @AssistedInject constructor(
         }
 
         /**
-         * Cancela actualización periódica (cuando se elimina el widget).
+         * Cancela actualización periódica (cuando se elimina el último widget).
          */
         fun cancelPeriodicUpdates(context: Context) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
         }
 
         /**
-         * Dispara una actualización inmediata (botón del widget).
+         * Dispara una actualización inmediata (botón de cualquier widget).
          *
          * Un solo nombre y `REPLACE`: WorkManager trata el nombre único como global, así que un
          * trabajo de una sola vez que reutilizara [WORK_NAME] quedaría descartado en silencio

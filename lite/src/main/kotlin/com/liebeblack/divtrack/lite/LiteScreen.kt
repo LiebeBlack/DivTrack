@@ -198,7 +198,6 @@ internal fun LiteScreen(
                     textAlign = TextAlign.Center,
                 )
             }
-
         }
     }
 }

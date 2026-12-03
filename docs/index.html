@@ -1650,9 +1650,9 @@
         <span class="ico" aria-hidden="true"><svg><use href="#ic-phone"/></svg></span>
         <h3>Un teléfono que ya es viejo</h3>
         <p>
-          <a href="#lite">DivTrack Lite</a> es otro Gradle, otro lenguaje y otro mínimo: Java +
-          XML sobre <code>minSdk 14</code>, 47,8 KB, una sola pantalla con la tasa del BCV y cero
-          dependencias de terceros.
+          <a href="#lite">DivTrack Lite</a> es otra app del mismo repositorio y el mismo
+          <code>minSdk 31</code>: una sola pantalla con la tasa del BCV y la calculadora, sin
+          ajustes, notificación ni widget. Su APK se publica en cada release.
         </p>
       </div>
 
@@ -1688,8 +1688,8 @@
       <h2>DivTrack completa contra DivTrack Lite</h2>
       <p class="hint">
         Dos productos del mismo repositorio, con alcances distintos y sin solaparse: la completa
-        vive en ocho módulos con Compose; Lite es un subproyecto aparte para equipos donde el
-        stack moderno no es una opción (ADR 27).
+        vive en ocho módulos con Compose; Lite reutiliza dominio, datos y caché con una sola
+        pantalla, para quien solo quiere la tasa y la calculadora (ADR 27).
       </p>
     </div>
 
@@ -1722,12 +1722,12 @@
           <tr>
             <td>Android mínimo</td>
             <td class="v">12 · API 31</td>
-            <td class="v">4.0 · API 14</td>
+            <td class="v">12 · API 31</td>
           </tr>
           <tr>
             <td>Tamaño (release con R8)</td>
-            <td class="v">2,37 MB</td>
-            <td class="v">47,8 KB</td>
+            <td class="v">3,6 MB por ABI</td>
+            <td class="v">3,1 MB (APK único)</td>
           </tr>
           <tr>
             <td>Permisos</td>
@@ -1756,8 +1756,8 @@
           </tr>
           <tr>
             <td>Stack</td>
-            <td class="v">Kotlin 2.4 · Compose M3 · Hilt</td>
-            <td class="v">Java + XML · sin librerías de terceros</td>
+            <td class="v">Kotlin 2.5 · Compose M3 · Hilt</td>
+            <td class="v">Kotlin · Compose M3 · Hilt</td>
           </tr>
           <tr>
             <td>Tráfico cifrado obligatorio</td>
@@ -1770,7 +1770,7 @@
     <p class="footnote">
       Cifras medidas en la corrida del 2026-10-03 sobre builds locales reales; los tamaños varían
       con cada compilación. Lite compila con
-      <code>./gradlew -p lite :app:assembleRelease</code> y su APK se publica junto al principal.
+      <code>./gradlew :lite:assembleRelease</code> y su APK se publica en el mismo release.
     </p>
   </div>
 </section>
@@ -1976,7 +1976,7 @@
           <tr><td>Referencias colgantes</td><td class="first-normal"><span class="pill ok">OK</span> 0 tras eliminar el código muerto</td></tr>
           <tr><td>Tests</td><td class="first-normal"><span class="pill ok">OK</span> 88 casos JVM en el repo, <strong>0 fallos</strong> en la corrida del 2026-10-03, incluida la conversión directa en ambos sentidos, la resolución por tasa y los 6 casos nuevos del refresco al volver y de las fechas ISO</td></tr>
           <tr><td>Compilación verificada (2026-10-03)</td><td class="first-normal"><span class="pill ok">OK</span> <code>:app:assembleDebug</code> (21,9 MB) y <code>:app:assembleRelease</code> con R8 (2,40 MB) sobre un toolchain local real (JDK 21 + plataforma android-37.0), más el APK de DivTrack Lite. La migración a Java 21 y el split de tres ABIs de esta pasada quedan pendientes de la primera corrida de CI.</td></tr>
-          <tr><td>DivTrack Lite</td><td class="first-normal"><span class="pill ok">OK</span> subproyecto aparte (<code>lite/</code>): Java + XML, API 14+, una sola pantalla y respaldos identificados. Verificado aquí: compila (release con R8, 47,8 KB) y su lógica de respaldo pasó un arnés JVM; ya no muestra ningún mensaje de error por la fuente que no respondió (ADR 27 y 28)</td></tr>
+          <tr><td>DivTrack Lite</td><td class="first-normal"><span class="pill ok">OK</span> módulo <code>:lite</code> del mismo grafo (Kotlin + Compose, API 31+), una sola pantalla con la tasa oficial y la calculadora. Verificado aquí: compila en debug y release con R8 (3,1 MB) y su suite pasa; el CI lo compila y publica junto a la app completa (ADR 27)</td></tr>
           <tr><td>Pasadas anteriores</td><td class="first-normal"><span class="pill ok">OK</span> eliminar el Histórico, arreglar conexión, permisos, rendimiento y el leak, y la revisión estricta posterior <strong>se recompilaron y se pasaron por tests</strong> en esta corrida: nada queda «sin re-verificar»</td></tr>
         </tbody>
       </table>
@@ -2166,17 +2166,18 @@
         <summary><span class="q">?</span>¿Por qué Android 12 como mínimo?<span class="plus" aria-hidden="true"></span></summary>
         <div class="answer">
           <code>minSdk 31</code> elimina desugaring y ramas de compatibilidad, usa el theming y el
-          arranque ya unificados de Android 12 y reduce el APK (ADR 14). Para teléfonos antiguos
-          está <a href="#lite">DivTrack Lite</a>, con <code>minSdk 14</code>.
+          arranque ya unificados de Android 12 y reduce el APK (ADR 14). Con el mismo
+          <code>minSdk</code>, <a href="#lite">DivTrack Lite</a> ofrece solo la tasa y la
+          calculadora.
         </div>
       </details>
 
       <details>
         <summary><span class="q">?</span>¿Para qué sirve DivTrack Lite?<span class="plus" aria-hidden="true"></span></summary>
         <div class="answer">
-          Para equipos donde el stack moderno no es opción: Java + XML sin librerías de terceros,
-          una sola pantalla con la tasa del BCV, respaldos identificados y cero permisos más allá
-          de <code>INTERNET</code>. Es un Gradle aparte, no un flavor (ADR 27 y 28).
+          Para quien solo quiere la tasa y la calculadora: una sola pantalla, sin ajustes,
+          notificación ni widget, con los dos permisos de red. Es un módulo del mismo grafo, no un
+          flavor (ADR 27 y 28).
         </div>
       </details>
 
@@ -2302,8 +2303,8 @@
 <span class="c"># Release con R8 + métricas del compilador de Compose</span>
 ./gradlew :app:assembleRelease -PcomposeMetrics=true
 
-<span class="c"># DivTrack Lite: subproyecto aparte, con su propio settings.gradle.kts</span>
-./gradlew -p lite :app:assembleRelease
+<span class="c"># DivTrack Lite: módulo del mismo grafo, un solo APK</span>
+./gradlew :lite:assembleRelease
 
 <span class="c"># Verificar una descarga contra el SHA256SUMS.txt del release</span>
 sha256sum -c SHA256SUMS.txt</pre>
@@ -2371,9 +2372,9 @@ sha256sum -c SHA256SUMS.txt</pre>
       <span class="kicker"><span class="idx">14</span>Segundo producto</span>
       <h2>DivTrack Lite: para equipos antiguos</h2>
       <p class="hint">
-        No es un <em>flavor</em> de esta app: es un subproyecto Gradle independiente, con su propio
-        <code>settings.gradle.kts</code>, sin Compose ni librerías de terceros. Existe para
-        teléfonos donde el stack moderno no es una opción.
+        No es un <em>flavor</em>: es el módulo <code>:lite</code>, con su propio
+        <code>applicationId</code> y una sola pantalla, que reutiliza dominio, datos y caché de
+        la app completa. Existe para quien solo quiere la tasa y la calculadora.
       </p>
     </div>
 
@@ -2396,11 +2397,10 @@ sha256sum -c SHA256SUMS.txt</pre>
         <span class="ico" aria-hidden="true"><svg><use href="#ic-bolt"/></svg></span>
         <h3>Cómo se distingue del principal</h3>
         <p>
-          Java + XML, <code>minSdk 14</code>, HTTPS obligatorio, cero permisos más allá de
-          <code>INTERNET</code> y sin trabajo en segundo plano (solo comprueba con la pantalla
-          visible, y no gasta red si el dato se comprobó hace menos de 10 minutos). CI la compila
-          (<code>./gradlew -p lite :app:assembleRelease</code>) y publica su APK junto al de
-          DivTrack, verificando firma y <code>applicationId</code> antes de subirlo.
+          Sin ajustes, notificación ni widget: solo la tasa, su fuente, la fecha del dato y la de
+          la comprobación, con los dos permisos de red y HTTPS obligatorio. CI la compila
+          (<code>./gradlew :lite:assembleRelease</code>) y publica su APK junto al de DivTrack,
+          verificando firma y <code>applicationId</code> antes de subirlo.
         </p>
       </div>
     </div>

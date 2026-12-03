@@ -9,6 +9,7 @@ import com.liebeblack.divtrack.core.common.utils.AppConstants
 import com.liebeblack.divtrack.core.common.utils.ProviderIds
 import com.liebeblack.divtrack.core.database.DatabaseRebuildTracker
 import com.liebeblack.divtrack.core.database.datasource.RateLocalDataSource
+import com.liebeblack.divtrack.core.database.entity.CurrentRateEntity
 import com.liebeblack.divtrack.core.database.entity.RateHistoryEntity
 import com.liebeblack.divtrack.core.datastore.UserPreferencesDataSource
 import com.liebeblack.divtrack.core.datastore.model.UserPreferences
@@ -196,8 +197,9 @@ class RateRepositoryImpl @Inject constructor(
     }
 
     /**
-     * Diagnóstico de fuentes para Ajustes: lectura pura de red, sin tocar Room ni los
-     * datos guardados. Respeta el proveedor preferido del usuario.
+     * Comprobación de fuentes para Ajustes: lee la red con todos los proveedores y, si
+     * alguno responde, guarda su lectura (nunca una más vieja que la ya guardada; ver
+     * [keepNewest]). Respeta el proveedor preferido del usuario.
      */
     override suspend fun testProviders(): ProviderDiagnostics = withContext(ioDispatcher) {
         try {
@@ -249,12 +251,15 @@ class RateRepositoryImpl @Inject constructor(
         val epochDay = timeProvider.today().toEpochDay()
         val checkedAtMillis = timeProvider.nowMillis()
         val trend = readTrendContext(epochDay)
-        val entities = rates.mapNotNull { resolved ->
+                    val entities = rates.mapNotNull { resolved ->
             val source = RateSource.fromKey(resolved.rate.sourceKey) ?: return@mapNotNull null
-            resolved.rate.toEntity(
-                providerId = resolved.providerId,
-                previousClose = trend.previousCloseFor(source, resolved.rate.value),
-                fetchedAtMillis = checkedAtMillis,
+            keepNewest(
+                candidate = resolved.rate.toEntity(
+                    providerId = resolved.providerId,
+                    previousClose = trend.previousCloseFor(source, resolved.rate.value),
+                    fetchedAtMillis = checkedAtMillis,
+                ),
+                stored = trend.stored[resolved.rate.sourceKey],
             )
         }
         if (entities.isEmpty()) return
@@ -428,10 +433,13 @@ class RateRepositoryImpl @Inject constructor(
 
             val entities = outcome.rates.mapNotNull { resolved ->
                 val source = RateSource.fromKey(resolved.rate.sourceKey) ?: return@mapNotNull null
-                resolved.rate.toEntity(
-                    providerId = resolved.providerId,
-                    previousClose = trend.previousCloseFor(source, resolved.rate.value),
-                    fetchedAtMillis = outcome.fetchedAtMillis,
+                keepNewest(
+                    candidate = resolved.rate.toEntity(
+                        providerId = resolved.providerId,
+                        previousClose = trend.previousCloseFor(source, resolved.rate.value),
+                        fetchedAtMillis = outcome.fetchedAtMillis,
+                    ),
+                    stored = trend.stored[resolved.rate.sourceKey],
                 )
             }
 
@@ -486,6 +494,8 @@ class RateRepositoryImpl @Inject constructor(
     private class TrendContext(
         private val closes: Map<String, RateHistoryEntity>,
         private val currentValues: Map<String, Double>,
+        /** Filas vigentes completas, por fuente: sirven para no pisar un dato mejor. */
+        val stored: Map<String, CurrentRateEntity>,
     ) {
         /**
          * Cierre anterior en este orden:
@@ -507,11 +517,13 @@ class RateRepositoryImpl @Inject constructor(
      */
     private suspend fun readTrendContext(epochDay: Long): TrendContext =
         try {
+            // Una sola lectura para las tres cosas (cierres, valores y filas completas).
+            val current = localDataSource.currentRates()
             TrendContext(
                 closes = localDataSource.previousCloses(epochDay)
                     .associateBy { close -> close.source },
-                currentValues = localDataSource.currentRates()
-                    .associate { rate -> rate.source to rate.value },
+                currentValues = current.associate { rate -> rate.source to rate.value },
+                stored = current.associateBy { rate -> rate.source },
             )
         } catch (exception: SQLiteException) {
             logger.warn(
@@ -519,8 +531,56 @@ class RateRepositoryImpl @Inject constructor(
                 "No se pudo leer el cierre anterior: la sincronización sigue sin tendencia",
                 exception,
             )
-            TrendContext(emptyMap(), emptyMap())
+            TrendContext(emptyMap(), emptyMap(), emptyMap())
         }
+
+    /**
+     * Decide qué se guarda cuando la lectura nueva choca con la que ya estaba.
+     *
+     * El caso real que lo motivó: el proveedor autoritativo del oficial no responde y el
+     * respaldo devuelve un oficial de hace días. Sin esta guardia, comprobar fuentes (y el
+     * propio refresco) **retrocedían** la tasa guardada a un valor más viejo que el que ya se
+     * tenía, con la agravante de que la pantalla lo presentaba como recién comprobado.
+     *
+     * Reglas, en orden:
+     * 1. Si el candidato tiene fecha de publicación **posterior**, gana siempre.
+     * 2. Si es **anterior**, se conserva el guardado.
+     * 3. Si el candidato trae fecha y lo guardado no, gana el candidato (más información).
+     * 4. Con fechas iguales o candidato sin hora, manda la referencia declarada de la fuente:
+     *    si lo guardado venía de ella y el candidato no, se conserva el guardado.
+     *
+     * Cuando se conserva el dato, **sí** se actualiza `fetchedAtMillis`: la fuente se miró y la
+     * hora de comprobación tiene que reflejarlo, aunque el valor no cambie.
+     */
+    private fun keepNewest(candidate: CurrentRateEntity, stored: CurrentRateEntity?): CurrentRateEntity {
+        if (stored == null || stored.source != candidate.source) return candidate
+
+        val candidateUpdated = candidate.updatedAtMillis
+        val storedUpdated = stored.updatedAtMillis
+        val provablyNewer =
+            candidateUpdated != null && storedUpdated != null && candidateUpdated > storedUpdated
+        val provablyOlder =
+            candidateUpdated != null && storedUpdated != null && candidateUpdated < storedUpdated
+
+        val keepStored = when {
+            // Más nueva: gana siempre.
+            provablyNewer -> false
+            // Más vieja: no pisa nunca lo guardado.
+            provablyOlder -> true
+            // Trae fecha y lo guardado no: es más información, la misma decisión que toma la
+            // pasada (`isNewer` acepta un candidato fechado frente a un titular sin hora).
+            candidateUpdated != null && storedUpdated == null -> false
+            // Fechas iguales o candidato sin hora: manda la referencia declarada de la fuente.
+            else -> isReference(stored) && !isReference(candidate)
+        }
+        if (!keepStored) return candidate
+
+        return stored.copy(fetchedAtMillis = candidate.fetchedAtMillis)
+    }
+
+    /** `true` si la fila viene del proveedor que es la referencia declarada de su fuente. */
+    private fun isReference(entity: CurrentRateEntity): Boolean =
+        providerRegistry.isAuthoritative(entity.providerId, entity.source)
 
     private suspend fun pruneOldDailyCloses() {
         val keepFromEpochDay = timeProvider.today()
