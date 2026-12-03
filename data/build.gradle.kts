@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "com.liebeblack.divtrack.data"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 31

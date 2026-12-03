@@ -8,7 +8,7 @@ error de compilación.
 
 ```
 :core:common      (Kotlin/JVM puro)  Result<T>, DataError, formateo, parser de importes, reloj
-:core:network     (Android library)  Retrofit ×5 (4 proveedores + GitHub), interceptores, RateProvider + registro
+:core:network     (Android library)  Retrofit ×4 (un proveedor por API), interceptores, RateProvider + registro
 :core:database    (Android library)  Room: tasa vigente + cierre diario
 :core:datastore   (Android library)  DataStore: preferencias del usuario
 :domain           (Kotlin/JVM puro)  modelos, contratos, 9 casos de uso
@@ -179,20 +179,21 @@ XxxScreen.kt      XxxRoute (única función que toca el ViewModel) + XxxScreen (
 
 ## 4. Capa de red
 
-Un solo `OkHttpClient` compartido (pool de conexiones y caché de disco de 10 MB) y cinco
-instancias de `Retrofit` que solo cambian de `baseUrl`: las de los cuatro proveedores de
-(DolarAPI, Yadio, ExchangeRate-API y DolarVZLA) y la de la API de GitHub que usa el módulo
-de actualizaciones.
+Un solo `OkHttpClient` compartido (pool de conexiones) y cuatro instancias de `Retrofit` que
+solo cambian de `baseUrl`: una por proveedor (DolarAPI, Yadio, ExchangeRate-API y DolarVZLA).
 
 Orden de interceptores, de fuera hacia dentro:
 
 1. **HeadersInterceptor** — `Accept`, `Accept-Language: es-VE`, `User-Agent`.
-2. **CacheFallbackInterceptor** — si la red falla o recibe 408, 429 o 5xx, intenta servir
-   una respuesta guardada en disco; si no hay una utilizable, conserva el error o respuesta
-   original. Los 504 sintéticos de una caché vacía no activan reintentos de red.
-3. **RetryInterceptor** — backoff exponencial con jitter ante `IOException`, 408, 429 y 5xx,
+2. **RetryInterceptor** — backoff exponencial con jitter ante `IOException`, 408, 429 y 5xx,
    respetando `Retry-After` (acotado a 3 s para no castigar al usuario).
-4. **HttpLoggingInterceptor** — solo en debug, y solo cabeceras.
+3. **HttpLoggingInterceptor** — solo en debug, y solo cabeceras.
+
+No hay caché HTTP en disco. La capa de red **no** tiene una segunda fuente de verdad: si los
+proveedores fallan, la pasada devuelve `Result.Error` sin escribir y la UI sigue mostrando
+Room con la edad real del dato. Servir un cuerpo cacheado desde el interceptor sellaba la
+lectura con la hora actual, así que un JSON de horas antes se mostraba como recién obtenido
+y frenaba el refresco durante la ventana de frescura.
 
 `NetworkErrorMapper` es el **único** sitio del proyecto que conoce `HttpException`,
 `SerializationException`, etc. De ahí hacia arriba todo habla `Result<T>` + `DataError`.
@@ -206,11 +207,10 @@ Piezas que hacen que ese atajo no se vuelva en contra:
 - `ConnectivityObserver` solo dice "no hay red" cuando **no hay ninguna red activa**. En
   cualquier duda responde "sí" y deja decidir a OkHttp: un falso negativo aquí dejaría la app
   sin datos con wifi perfecta, que es exactamente el fallo que había.
-- `callTimeout` de 20 s en el `OkHttpClient`: la petición completa tiene techo, así que ni los
-  reintentos ni la caché pueden alargar el spinner más de la cuenta.
-- `CacheFallbackInterceptor` propaga el **error original** cuando no hay nada que cachear, en
-  lugar de un 504 sintético (que haría decir "el proveedor está fallando" cuando el problema
-  era la red del teléfono).
+- `callTimeout` de 10 s en el `OkHttpClient`: la petición completa tiene techo, así que ni los
+  reintentos pueden alargar el spinner más de la cuenta.
+- Un fallo de red no toca los datos guardados: la UI conserva las tasas de Room y su edad real,
+  que es la degradación honesta (ver ADR 31).
 
 ---
 
@@ -224,11 +224,11 @@ Piezas que hacen que ese atajo no se vuelva en contra:
 | `entryProvider` dentro de un `remember` | Un grafo nuevo por recomposición obliga a `NavDisplay` a re-resolver la entrada activa |
 | `DecimalFormat` reutilizado por hilo y formato | Se construía uno por cada cifra formateada (decenas por segundo al teclear) |
 | LeakCanary apagado por defecto y análisis en otro proceso | Vigilaba cada objeto en el APK de uso diario; su análisis tardaba 73 s en un gama baja |
-| `callTimeout` de 20 s | Sin techo global, tres intentos podían dejar la pantalla girando casi un minuto |
+| `callTimeout` de 10 s | Sin techo global, tres intentos podían dejar la pantalla girando casi un minuto |
 | `@Immutable` en los modelos de estado | Saltos de recomposición reales |
 | `key` por fuente en las listas | Actualizar una tasa no recompone la otra tarjeta |
 | `keyboardType = Decimal` y saneado en el ViewModel | El campo no pelea con el cursor y el cálculo no bloquea el hilo de UI |
-| Caché HTTP + WorkManager con restricción de red | Cero despertares inútiles del proceso |
+| WorkManager con restricción de red | Cero despertares inútiles del proceso |
 | ViewModels acotados por `NavEntry` | Al salir de una pestaña, su ViewModel se limpia |
 
 Las métricas del compilador de Compose se generan en CI (`-PcomposeMetrics=true`) y se
@@ -257,7 +257,7 @@ Hilt en todo el proyecto. Módulos relevantes:
 
 | Módulo Hilt | Provee |
 |---|---|
-| `NetworkModule` / `NetworkBindingsModule` | `Json`, `Cache`, `OkHttpClient`, 3 `Retrofit`, servicios, `RateProvider` en `Set` (`@IntoSet`), `ConnectivityObserver`, `Logger` |
+| `NetworkModule` / `NetworkBindingsModule` | `Json`, `OkHttpClient`, 5 `Retrofit`, servicios, `RateProvider` en `Set` (`@IntoSet`), `ConnectivityObserver`, `Logger` |
 | `DatabaseModule` + bindings | `DivTrackDatabase`, `RateLocalDataSource` |
 | `DataStoreModule` + bindings | `DataStore<Preferences>` (una sola instancia por proceso), `UserPreferencesDataSource` |
 | `DispatchersModule` | `@IoDispatcher`, `@DefaultDispatcher` (sustituibles en tests) |

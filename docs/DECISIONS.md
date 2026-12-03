@@ -5,9 +5,9 @@ esa elección**. Las decisiones discutibles se marcan como tales.
 
 ---
 
-## 1. AGP 9.4 con Kotlin integrado (built-in Kotlin)
+## 1. AGP 9.6 con Kotlin integrado (built-in Kotlin)
 
-**Decisión.** Toolchain de 2026: AGP 9.4.0, Gradle 9.6.0, Kotlin 2.4.20 sin el plugin
+**Decisión.** Toolchain de 2026: AGP 9.6 (alpha), Gradle 9.9.2, Kotlin 2.5.0 sin el plugin
 `org.jetbrains.kotlin.android`.
 
 **Contexto.** AGP 9 aporta el compilador de Kotlin integrado y el DSL nuevo
@@ -24,14 +24,19 @@ aristas. Por eso:
 - `gradle.properties` documenta la **válvula de escape**: `android.builtInKotlin=false` y
   `android.newDsl=false` desactivan el modo nuevo sin bajar de AGP 9.
 - El compilador de Compose se aplica con `org.jetbrains.kotlin.plugin.compose`, en la misma
-  versión que Kotlin (2.4.20), que es lo que documenta la guía oficial del compilador para
+  versión que Kotlin (2.5.0), que es lo que documenta la guía oficial del compilador para
   proyectos con AGP 9.
+- Kotlin 2.5.0 necesitó una regla en el `build.gradle.kts` raíz: Hilt 2.61 —la última
+  publicada— depende de `kotlin-metadata-jvm` 2.3.21, que solo lee metadatos hasta 2.4.0, y el
+  procesador abortaba con «Provided Metadata instance has version 2.5.0». La regla adelanta esa
+  librería (mismo artefacto, API estable) en los classpaths de procesadores; cuando Hilt suba
+  su dependencia, la regla sobra y se borra.
 
 ---
 
 ## 2. Navigation 3 en lugar de Navigation Compose
 
-**Decisión.** Nav3 1.2.0 con `NavDisplay`, `rememberNavBackStack` y claves `@Serializable`.
+**Decisión.** Nav3 1.2.2 con `NavDisplay`, `rememberNavBackStack` y claves `@Serializable`.
 
 **Motivo.** El back stack es explícito y propiedad de la app (nada de rutas por cadena ni
 `NavHost`), y el grafo se resuelve con `entryProvider` tipado.
@@ -194,8 +199,8 @@ y con ellos un `Flow` de Room que nadie consumía, un TTL de 24 h y una poda sep
 
 ## 12. Copia de seguridad: fuera la base de datos
 
-**Decisión.** Auto-backup y transferencia entre dispositivos **excluyen** la base de Room y
-la caché HTTP; las preferencias sí se respaldan.
+**Decisión.** Auto-backup y transferencia entre dispositivos **excluyen** la base de Room;
+las preferencias sí se respaldan.
 
 **Motivo.** Restaurar en otro dispositivo una base de tasas vieja mostraría datos caducados
 como si fueran actuales. Las tasas se vuelven a descargar en segundos; el tema y la
@@ -402,10 +407,12 @@ backoff sin posibilidad de mejorar. Ahora solo se reintenta lo transitorio (red,
 408/429/5xx); el resto marca el intento como fallido y deja que el siguiente ciclo periódico lo
 intente de nuevo. Es la frontera que ya describía `docs/ARCHITECTURE.md`.
 
-**Por qué importa el orden.** `CacheFallbackInterceptor` sirve de la caché HTTP cuando la red
-falla, pero si no hay nada cacheado ahora lanza el **error original** en lugar de un 504
-sintético: el 504 haría que la app dijera "la fuente está fallando" cuando el problema era la
-red del teléfono.
+**Fuera la caché HTTP.** El `CacheFallbackInterceptor` servía el cuerpo guardado en disco cuando
+la red fallaba, pero el proveedor lo parseaba y el repositorio lo sellaba con la hora actual:
+un JSON de horas antes se mostraba como recién obtenido y, además, frenaba el refresco por la
+ventana de frescura. Room ya es la fuente offline (y conserva la edad real), así que la caché
+HTTP solo añadía una segunda verdad que mentía sobre la frescura. Se elimina junto con su caché
+de 10 MB.
 
 ---
 
@@ -741,6 +748,10 @@ aproxima en silencio.
 
 ## 33. El módulo de actualizaciones lee el release rolling de GitHub
 
+> **Retirado.** El módulo se eliminó del código en `4194a33` («eliminación de funciones»).
+> Este ADR se conserva como registro de la decisión; las referencias a `UpdateCheckWorker`,
+> `DownloadManager` y `FileProvider` ya no existen en el proyecto.
+
 **Contexto.** Pedido explícito: «verificación automática de versiones mediante consultas
 eficientes a APIs externas» y «descarga en segundo plano». La app ya publica su APK en
 Releases (el workflow crea un release rolling con etiqueta `latest` en cada push a `main` que
@@ -755,10 +766,11 @@ Lo que hace que la consulta sea *eficiente* y no un latido de red:
 
 - **Una sola petición y un solo JSON.** El endpoint devuelve el release vigente con sus
   adjuntos; no hay listado ni paginación.
-- **Revalidación por `ETag`.** `HeadersInterceptor` manda `Cache-Control: no-cache` en todas
-  las peticiones, así que OkHttp revalida y GitHub responde `304 Not Modified` (sin cuerpo)
-  cuando nada cambió. La respuesta guardada se reutiliza; el coste entre versiones es de
-  bytes, no de KB.
+- **`Cache-Control: no-cache` en la petición.** La app no guarda respuestas HTTP (se eliminó la
+  caché en disco), así que no hay revalidación condicional local: cada comprobación baja el
+  JSON del release, que son unos pocos KB, y GitHub responde 200. La cabecera sigue ahí para
+  que una caché intermedia del CDN no devuelva una copia rancia; lo que evita el latido de red
+  es la ventana de 6 h, no un `304`.
 - **Ventana de frescura de 6 h** (`AppConstants.UPDATE_CHECK_MIN_INTERVAL_MILLIS`) para las
   comprobaciones automáticas, y **sin ventana** para el botón manual: el usuario que pulsa
   «Buscar actualización» pidió la respuesta, no una lectura de caché.
@@ -852,7 +864,7 @@ duplicarse:
 
 | Petición genérica | Lo que la app ya tenía | Lo que se añade en esta pasada |
 |---|---|---|
-| Indexación y gestión offline | Room como única fuente de verdad de la UI, caché HTTP de 10 MB, cierre diario podado, reconstrucción avisada de una base dañada | El módulo de actualizaciones funciona sin red (estado guardado) y no invade la caché |
+| Indexación y gestión offline | Room como única fuente de verdad de la UI, cierre diario podado, reconstrucción avisada de una base dañada | El módulo de actualizaciones funciona sin red (estado guardado) y no toca la base de datos |
 | Estados de «sin conexión» | Aviso persistente con la causa real, atajo a los ajustes de red, fallo rápido sin conectividad, resolución multi-proveedor | El mismo criterio, aplicado a la comprobación de versión |
 | Calculadora de alta precisión | Calculadora bidireccional en cada tecla, conversión directa sin cargos añadidos | Nada en la aritmética: los importes son dinero y ya están redondeados a dos decimales en una sola capa |
 | Módulo de utilidades extensible | `RateProvider` en `Set` de Hilt, sección modular en Ajustes | Ajustes gana una sección independiente sin tocar las existentes |

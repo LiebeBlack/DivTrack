@@ -119,20 +119,20 @@ class RateWidgetWorker @AssistedInject constructor(
         }
 
         /**
-         * Dispara actualización manual inmediata (botón del widget).
-         * Usa OneTimeWorkRequest con las mismas restricciones.
+         * Dispara una actualización inmediata (botón del widget).
+         *
+         * Un solo nombre y `REPLACE`: WorkManager trata el nombre único como global, así que un
+         * trabajo de una sola vez que reutilizara [WORK_NAME] quedaría descartado en silencio
+         * (`KEEP`) mientras la programación periódica exista.
          */
-        fun enqueueUpdate(context: Context, manual: Boolean = false) {
+        fun enqueueUpdate(context: Context) {
             val oneTimeRequest = OneTimeWorkRequestBuilder<RateWidgetWorker>()
                 .setConstraints(constraints)
                 .build()
 
-            val workName = if (manual) MANUAL_WORK_NAME else WORK_NAME
-            val policy = if (manual) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
-
             WorkManager.getInstance(context).enqueueUniqueWork(
-                workName,
-                policy,
+                MANUAL_WORK_NAME,
+                ExistingWorkPolicy.REPLACE,
                 oneTimeRequest,
             )
         }

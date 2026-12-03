@@ -55,9 +55,9 @@ Lo que sigue se comprobó **ejecutando** cosas, no asumiendo:
 
 | Pieza | Versión | Nota |
 |---|---|---|
-| Android Gradle Plugin | 9.4.0 | Kotlin integrado + DSL nuevo (`android.newDsl`) |
+| Android Gradle Plugin | 9.6.0-alpha07 | Kotlin integrado + DSL nuevo (`android.newDsl`) |
 | Gradle | 9.6.0 | wrapper incluido y verificado por checksum |
-| Kotlin | 2.4.20 | sin plugin `kotlin-android` (lo aporta AGP 9) |
+| Kotlin | 2.5.0 | sin plugin `kotlin-android` (lo aporta AGP 9) |
 | Java / Kotlin JVM target | 21 | bytecode moderno, optimizado por R8 en release |
 | KSP | 2.3.12 | KSP2, ya desacoplado de la versión de Kotlin |
 | Compose BOM | 2026.09.00 | Material 3 |
@@ -67,7 +67,7 @@ Lo que sigue se comprobó **ejecutando** cosas, no asumiendo:
 | Navigation 3 | 1.2.0 | + `lifecycle-viewmodel-navigation3` para ViewModel por entrada |
 | WorkManager | 2.12.0 | sincronización silenciosa |
 | DataStore Preferences | 1.2.0 | preferencias |
-| compileSdk / targetSdk / minSdk | 37 / 37 / 31 | edge-to-edge nativo · Android 12+ |
+| compileSdk / targetSdk / minSdk | 37.1 / 37 / 31 | edge-to-edge nativo · Android 12+ |
 
 ---
 
@@ -106,9 +106,9 @@ Dirección de dependencias, **impuesta por Gradle** y no por convención:
 ### Opción A — Android Studio (recomendado)
 
 1. Abre la carpeta del proyecto (`File ▸ Open`).
-2. Deja que sincronice: el wrapper fija Gradle 9.6.0 y el catálogo fija todo lo demás.
+2. Deja que sincronice: el wrapper fija Gradle 9.9.2 y el catálogo fija todo lo demás.
 3. Ejecuta la configuración `app`. Requiere Android Studio de la generación que soporte
-   AGP 9.4 (Otter 3 o posterior) y JDK 21.
+   AGP 9.6 y JDK 21.
 
 ### Opción B — línea de comandos
 
@@ -430,7 +430,7 @@ es lo que convierte estas tablas en verificadas.
 
 ---
 
-## Esta pasada: sistema de actualizaciones y auditoría del camino del dólar oficial
+## Esta pasada: auditoría del camino del dólar oficial
 
 La app es **la del dólar oficial y su calculadora** (confirmado por escrito en esta pasada),
 así que el catálogo genérico de módulos que llegó con la petición —gestor de ROMs con
@@ -438,48 +438,25 @@ indexación, conversión de bases, cálculo de particiones— **no se implementa
 en una app de tasas. El porqué, traducido requisito por requisito a lo que la app ya tiene,
 queda en la ADR 35.
 
-Lo que sí se construyó es lo que esa app necesitaba de verdad: **comprobar la versión
-publicada y traer el APK nuevo sin salir de la app**.
+El módulo de actualizaciones que llegó a describirse aquí **se eliminó del código** en el
+commit `4194a33` («eliminación de funciones»). Lo que sobrevivió a ese borrado —22 textos sin
+usar en cada idioma, el `FileProvider` del manifiesto, los campos `GITHUB_*` del build, la
+configuración de `local.properties` y el comparador de versiones— se retiró después. Lo que
+queda debajo es el registro de la auditoría, no una funcionalidad viva.
 
-| Pieza | Dónde | Qué hace |
-|---|---|---|
-| Release rolling de GitHub | `:core:network` | `GET /repos/{owner}/{repo}/releases/latest` con revalidación `ETag` (304 gratis entre versiones) y el JSON en caché como respaldo |
-| Versión instalada vs publicada | `:domain` + `VersionNames` | Comparación **por componentes** (`4.10` > `4.7`); la versión se extrae del título del release, que es lo que CI escribe |
-| Estado persistido | `:core:datastore` | Última comprobación **exitosa**, release vigente, id de descarga y si el APK está listo; compartiendo la instancia única de DataStore |
-| Descarga en segundo plano | `:data` + `DownloadManager` | Sigue con la app cerrada, reanuda si se corta la red y publica progreso sin permisos nuevos |
-| Instalación | `:app` | `FileProvider` + `ACTION_VIEW` con el MIME de APK: Android confirma, la app no se salta nada |
-| Trabajo diario | `:data` | `UpdateCheckWorker` (24 h, restricción de red) sin notificaciones: el aviso se lee en Ajustes |
-| Pantalla | `:presentation` | Sección «Actualizaciones» en Ajustes: versión instalada y publicada, fecha de publicación, tamaño, progreso y botones de descarga e instalación |
-
-Dos detalles que valen más que el resumen:
-
-- **Una comprobación fallida no escribe nada.** Si no hay red, el estado guardado no se toca:
-  lo contrario convertiría un momento sin cobertura en un «no hay actualizaciones» durante
-  seis horas. Y el aviso dice la causa real (misma regla que las tasas), no «sin conexión»
-  por defecto.
-- **El slug del repositorio no está en el código.** Entra por `local.properties`
-  (`github.repository`, por defecto `LiebeBlack/b`, que es el repositorio real de la app)
-  igual que las URLs de las APIs de
-  tasas: publicar la app en otro sitio no obliga a tocar una línea de Kotlin.
-
-Además, la auditoría de esta pasada dejó estas correcciones pequeñas:
 
 | Hallazgo | Corrección |
 |---|---|
 | `RateRepositoryImpl` atrapaba el fallo de lectura de Room y emitía la última lectura en memoria **sin dejarlo escrito en ningún sitio**: una base que falla en bucle no dejaba rastro para diagnosticarla, y el respaldo (que salva la pantalla) escondía el problema | Se registra con nivel *warning* antes de servir el respaldo |
-| La regla «solo se reintenta lo que puede cambiar por esperar» estaba escrita dentro de `RateSyncWorker` | Extraída a `isWorthRetrying()`; el worker de versión la comparte en lugar de duplicarla |
+| La regla «solo se reintenta lo que puede cambiar por esperar» estaba escrita dentro de `RateSyncWorker` | Extraída a `isWorthRetrying()`; el worker del widget la reutiliza en lugar de duplicarla |
 | `ExchangeRateApiService` documentaba «los han tumcado» | Corregido a «los han tumbado» |
 
 ### Lo que esta pasada NO está verificada
 
-Ejecución cero, a petición explícita: **no se compiló y no se corrió ningún test**. Los tres
-archivos de test nuevos —el comparador de versiones en `:core:common`, el flujo de
-actualizaciones en `SettingsViewModelTest` y el arranque de los dos trabajos en
-`AppViewModelTest`— están escritos y **no ejecutados**, y el APK no se generó. Lo que sí se
-hizo, y se puede comprobar leyendo: cada archivo nuevo sigue el contrato de su capa
-(`:domain` sin Android, `:app` como único dueño del manifiesto), cada texto visible existe en
-es-VE y en inglés, y ningún símbolo quedó sin uso. `docs/index.html` **no** se actualizó en
-esta pasada: sigue describiendo el producto anterior.
+Ejecución cero, a petición explícita: en esa pasada **no se compiló y no se corrió ningún
+test**. Con la retirada posterior del módulo, los tests que la acompañaban —comparador de
+versiones en `:core:common` y flujo de actualizaciones en `SettingsViewModelTest`— ya no
+existen en el árbol.
 
 El siguiente `./gradlew :app:assembleDebug` y `./gradlew testDebugUnitTest :domain:test :core:common:test`
 es lo que convierte esa tabla en verificada.
@@ -622,7 +599,7 @@ git remote add origin git@github.com:<tu-usuario>/divtrack.git
 git push -u origin main
 ```
 
-El primer push dispara el workflow: si algo del toolchain nuevo (AGP 9 + Kotlin 2.4 +
+El primer push dispara el workflow: si algo del toolchain nuevo (AGP 9 + Kotlin 2.5 +
 Nav3 1.2) cambia de forma, el error aparecerá ahí, con el log completo como artefacto.
 
 ---

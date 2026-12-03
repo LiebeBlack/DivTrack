@@ -11,5 +11,4 @@
     <exclude domain="database" path="divtrack.db" />
     <exclude domain="database" path="divtrack.db-shm" />
     <exclude domain="database" path="divtrack.db-wal" />
-    <exclude domain="file" path="http_rates" />
 </full-backup-content>

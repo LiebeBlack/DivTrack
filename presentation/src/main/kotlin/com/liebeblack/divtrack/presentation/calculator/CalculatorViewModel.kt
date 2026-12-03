@@ -2,7 +2,6 @@ package com.liebeblack.divtrack.presentation.calculator
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.liebeblack.divtrack.core.common.error.DataError
 import com.liebeblack.divtrack.core.common.result.Result
 import com.liebeblack.divtrack.core.common.time.TimeProvider
 import com.liebeblack.divtrack.core.common.utils.AppConstants
@@ -36,7 +35,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Calculadora bidireccional.
@@ -88,8 +86,14 @@ class CalculatorViewModel @Inject constructor(
     /** Si esa última pasada falló: el próximo regreso a la pantalla reintenta sin esperar. */
     private var lastAttemptFailed: Boolean = false
 
-    /** Última lista de tasas entregada por Room, para evitar re-formatear cuando no cambia. */
-    private var lastRates: List<ExchangeRate> = emptyList()
+    /**
+     * Firma de la última lista entregada por Room (`source` + `value`).
+     *
+     * Se compara la firma —y no las tasas completas— porque cada emisión cambia
+     * `fetchedAtMillis` sin cambiar nada visible: re-formatear entonces reconstruía las
+     * opciones y los textos de la pantalla para pintar exactamente lo mismo.
+     */
+    private var lastRatesSignature: List<Pair<RateSource, Double>> = emptyList()
 
     private val _effects = MutableSharedFlow<CalculatorEffect>(
         extraBufferCapacity = 1,
@@ -139,9 +143,11 @@ class CalculatorViewModel @Inject constructor(
             observeRates()
                 .collect { rates ->
                     // Solo re-formatear cuando el contenido de las tasas cambie (source/value),
-                    // no cuando solo cambie fetchedAtMillis de cada emisión de Room.
-                    if (rates.map { it.source to it.value } != lastRates.map { it.source to it.value }) {
-                        lastRates = rates.toList()
+                    // no cuando solo cambie `fetchedAtMillis`. La firma se calcula una vez por
+                    // emisión en lugar de dos.
+                    val signature = rates.map { rate -> rate.source to rate.value }
+                    if (signature != lastRatesSignature) {
+                        lastRatesSignature = signature
                         availableRates.value = rates.toCalculatorRates()
                     }
                 }
@@ -218,13 +224,10 @@ class CalculatorViewModel @Inject constructor(
         isSyncing.value = true
         syncJob = viewModelScope.launch {
             try {
-                val result = withTimeoutOrNull(SYNC_TOTAL_TIMEOUT_MILLIS) {
-                    syncRates()
-                } ?: Result.Error(
-                    DataError.Timeout(
-                        message = "La sincronización agotó el tiempo máximo",
-                    ),
-                )
+                // Sin un segundo cronómetro aquí: el repositorio ya acota la pasada completa
+                // (proveedores + escritura). Un `withTimeoutOrNull` de 30 s solo podía vencer
+                // después y devolver un `Timeout` falso con la red ya respondida.
+                val result = syncRates(isUserInitiated)
 
                 // El resultado se recuerda para el próximo regreso a la pantalla: un fallo
                 // reciente obliga a reintentar aunque la ventana de frescura no haya vencido.
@@ -346,11 +349,5 @@ class CalculatorViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-
-        /**
-         * Tiempo máximo total de una sincronización desde la calculadora. Protege contra
-         * proveedores que cuelguen y dejarían `isSyncing = true` para siempre.
-         */
-        const val SYNC_TOTAL_TIMEOUT_MILLIS: Long = 30L * 1_000L
     }
 }

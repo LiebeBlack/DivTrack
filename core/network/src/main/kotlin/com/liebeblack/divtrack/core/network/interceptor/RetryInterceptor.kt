@@ -47,7 +47,7 @@ class RetryInterceptor(
                 attempt++
                 sleep(attempt, retryAfterMillis)
             } catch (io: IOException) {
-                if (attempt >= maxRetries || !io.isWorthRetrying()) throw io
+                if (attempt >= maxRetries || !request.isIdempotent() || !io.isWorthRetrying()) throw io
                 attempt++
                 sleep(attempt, retryAfterMillis = null)
             }
@@ -55,7 +55,8 @@ class RetryInterceptor(
     }
 
     private fun Response.isRetryable(request: okhttp3.Request): Boolean =
-        !request.cacheControl.onlyIfCached &&
+        request.isIdempotent() &&
+            !request.cacheControl.onlyIfCached &&
             (
                 code == HTTP_REQUEST_TIMEOUT ||
                     code == HTTP_TOO_MANY_REQUESTS ||
@@ -97,6 +98,15 @@ class RetryInterceptor(
         val jitter = Random.nextLong(0L, baseDelayMillis.coerceAtLeast(1L))
         return (exponential + jitter).coerceAtMost(MAX_BACKOFF_MILLIS)
     }
+
+    /**
+     * Solo se repiten peticiones idempotentes.
+     *
+     * Reintentar un `POST` cuyo timeout no dice si el servidor llegó a aplicarlo puede
+     * duplicar la operación. Hoy todos los proveedores son `GET`, pero la política tiene que
+     * estar aquí y no depender de cómo se llame al cliente mañana.
+     */
+    private fun okhttp3.Request.isIdempotent(): Boolean = method == "GET" || method == "HEAD"
 
     private companion object {
         const val HTTP_REQUEST_TIMEOUT = 408

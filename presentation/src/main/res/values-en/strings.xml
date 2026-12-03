@@ -9,7 +9,7 @@
 
     <!-- ============================== Welcome ============================== -->
     <string name="welcome_title">Your daily dollar, clear and current</string>
-    <string name="welcome_subtitle">Check rates, compare sources, and convert amounts in one app.</string>
+    <string name="welcome_subtitle">See today\'s dollar rate and convert amounts in seconds.</string>
     <string name="welcome_rates_title">Rates with clear sources</string>
     <string name="welcome_rates_body">The official dollar always comes first. The parallel rate is optional and can be enabled in Settings.</string>
     <string name="welcome_calculator_title">Instant calculator</string>
@@ -21,30 +21,30 @@
     <string name="welcome_save_failed">Could not save your choice. Check storage and try again.</string>
 
     <!-- ============================== Dashboard ============================== -->
-    <string name="dashboard_title">DivTrack</string>
+    <string name="dashboard_title">Dollar today</string>
     <string name="rate_card_title">%1$s dollar</string>
     <string name="rate_provider">Source: %1$s</string>
-    <string name="rate_unavailable">Official quote unavailable</string>
+    <string name="rate_unavailable">Official rate unavailable</string>
     <string name="rate_loading_provider">Checking official sources…</string>
     <string name="rate_updated_at">Updated %1$s</string>
-    <string name="rate_stale_warning">The source is not publishing new data</string>
-    <string name="spread_title">Parallel / official gap</string>
+    <string name="rate_stale_warning">This figure has not been updated</string>
+    <string name="spread_title">Difference from the official rate</string>
     <string name="spread_value">%1$s above the official rate (%2$s)</string>
-    <string name="spread_unavailable">Both rates are needed to compute the gap</string>
-    <string name="dashboard_disclaimer">Informational quotes from public sources; DivTrack is not an official entity. Verify values before trading.</string>
-    <string name="loading_rates">Loading the latest rates…</string>
+    <string name="spread_unavailable">Both rates are needed to compute the difference</string>
+    <string name="dashboard_disclaimer">Informational rates from public sources. DivTrack is not an official entity. Verify the value before trading.</string>
+    <string name="loading_rates">Updating rates…</string>
 
     <!-- ============================== Calculator ============================== -->
     <string name="calculator_title">Calculator</string>
     <string name="calculator_amount_usd">Amount in dollars</string>
     <string name="calculator_amount_bs">Amount in bolivars</string>
     <string name="calculator_rate_line">Applied rate: %1$s Bs per USD</string>
-    <string name="calculator_hint">Type an amount and the result updates as you type.</string>
-    <string name="calculator_no_rate">No rates available. Sync them from the rates tab.</string>
+    <string name="calculator_hint">Type an amount. The result appears instantly.</string>
+    <string name="calculator_no_rate">No rates. Update them on the Rates tab.</string>
     <string name="result_mirror_bs">Total in bolivars</string>
     <string name="result_mirror_usd">Total in USD</string>
     <string name="action_swap_direction">Swap direction</string>
-    <string name="action_copy_breakdown">Copy breakdown</string>
+    <string name="action_copy_breakdown">Copy result</string>
     <string name="action_clear">Clear</string>
     <string name="copy_done">Breakdown copied to clipboard</string>
     <string name="copy_title">DIVTRACK · CONVERSION</string>
@@ -126,28 +126,6 @@
     <string name="settings_save_failed">Couldn\'t save the preference. Try again</string>
 
     <!-- ============================== Updates ============================== -->
-    <string name="settings_update_title">Updates</string>
-    <string name="settings_update_helper">Checks the latest APK published on GitHub Releases. Android confirms the installation and the app asks for no new permissions.</string>
-    <string name="settings_update_installed">Installed version: %1$s</string>
-    <string name="settings_update_latest">Latest published: %1$s</string>
-    <string name="settings_update_unreadable_version">The installed version could not be read</string>
-    <string name="settings_update_available">A new version has been published</string>
-    <string name="settings_update_current">You are on the latest published version</string>
-    <string name="settings_update_unknown">The version has not been checked yet</string>
-    <string name="settings_update_checked_at">Last check: %1$s</string>
-    <string name="settings_update_published_at">Published on %1$s</string>
-    <string name="settings_update_size">APK size: %1$s MB</string>
-    <string name="settings_update_check_now">Check for updates</string>
-    <string name="settings_update_checking">Checking…</string>
-    <string name="settings_update_download">Download update</string>
-    <string name="settings_update_downloading">Downloading…</string>
-    <string name="settings_update_downloading_percent">Downloading… %1$d %%</string>
-    <string name="settings_update_ready">Download ready to install</string>
-    <string name="settings_update_install">Install update</string>
-    <string name="settings_update_download_failed_state">The download failed. You can try again</string>
-    <string name="settings_update_view_release">View the published release</string>
-    <string name="settings_update_check_failed">Couldn\'t check for updates</string>
-    <string name="settings_update_download_failed">Couldn\'t start the download</string>
     <!-- apk_missing / no_installer / allow_install live in :app: they are messages shown by
          UpdateInstaller, which lives in the app module (nonTransitiveRClass=true). -->
     <string name="msg_update_available">A new version is available: %1$s</string>
@@ -169,11 +147,11 @@
     <string name="trend_flat">Unchanged since previous close</string>
     <string name="msg_rates_updated">Rates updated</string>
     <string name="msg_partial_update">Partial update: one of the sources did not respond</string>
-    <string name="msg_offline_showing_cache">Offline. Showing last update</string>
-    <string name="msg_offline_no_data">Offline with no cached data</string>
-    <string name="msg_stale_data">One or more sources are not publishing new data: the latest release is shown</string>
-    <string name="msg_parallel_missing">The parallel rate has no saved data yet: it will appear here as soon as a source publishes it</string>
-    <string name="msg_cache_rebuilt">The local database was damaged and has been rebuilt: saved rates will return with the next sync</string>
+    <string name="msg_offline_showing_cache">Offline. Showing the last saved rates.</string>
+    <string name="msg_offline_no_data">Offline with no saved rates</string>
+    <string name="msg_stale_data">One rate has not been updated. The last published figure is shown.</string>
+    <string name="msg_parallel_missing">The parallel rate has no data yet. It will appear as soon as a source publishes it.</string>
+    <string name="msg_cache_rebuilt">The local database was rebuilt. Rates will return with the next update.</string>
     <string name="msg_providers_checked">Sources OK: %1$d of %2$d</string>
     <string name="settings_providers_check_failed">The sources could not be checked. Try again</string>
 

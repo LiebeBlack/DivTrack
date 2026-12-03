@@ -11,9 +11,9 @@ import com.liebeblack.divtrack.core.common.error.DataError
  * base que rechaza la escritura o un proveedor que devuelve un envoltorio de error dan el
  * mismo resultado treinta segundos después, así que reintentarlos solo gasta radio y batería.
  *
- * Antes esta regla estaba escrita dentro de `RateSyncWorker`; el worker de comprobación de
- * versión necesita exactamente la misma, y tenerla duplicada era la forma segura de que las
- * dos versiones se separaran con el tiempo.
+ * Antes esta regla estaba escrita dentro de `RateSyncWorker`; el worker del widget necesita
+ * exactamente la misma, y tenerla duplicada era la forma segura de que las dos versiones se
+ * separaran con el tiempo.
  */
 fun DataError.isWorthRetrying(): Boolean = when (this) {
     is DataError.Network, is DataError.Timeout -> true

@@ -123,21 +123,28 @@ class RateNotificationService : Service() {
 
     private fun observeRates() {
         combine(
-            rateRepository.observeCurrentRate(RateSource.OFICIAL),
-            rateRepository.observeCurrentRate(RateSource.PARALELO),
+            // Un solo flujo de Room en lugar de dos observadores (uno por fuente): la lista ya
+            // trae ambas tasas con las manuales aplicadas, así que el servicio abre una
+            // consulta y una preferencia en vez de dos de cada.
+            rateRepository.observeRates(),
             settingsRepository.observeSettings(),
-        ) { official, parallel, settings ->
-            Triple(official, parallel, settings)
-        }
-            .onEach { (official, parallel, settings) ->
+        ) { rates, settings -> rates to settings }
+            .onEach { (rates, settings) ->
                 if (!settings.enablePersistentNotification) {
                     stopSelf()
                     return@onEach
                 }
+                val official = rates.firstOrNull { rate -> rate.source == RateSource.OFICIAL }
+                val parallel = rates.firstOrNull { rate -> rate.source == RateSource.PARALELO }
                 updateNotification(
                     officialText = formatRate(official?.value),
                     parallelText = formatRate(parallel?.value),
-                    hideUnofficial = settings.hideUnofficialRate,
+                    // Las dos preferencias significan lo mismo de cara a la notificación: si el
+                    // panel no pinta el paralelo (`showParallelRate` apagado o «ocultar tasa no
+                    // oficial» activo), la notificación tampoco puede enseñarlo. Antes solo se
+                    // miraba la segunda, así que el paralelo desaparecía del panel y seguía
+                    // vivo en la notificación.
+                    hideUnofficial = settings.hideUnofficialRate || !settings.showParallelRate,
                 )
             }
             .launchIn(serviceScope)

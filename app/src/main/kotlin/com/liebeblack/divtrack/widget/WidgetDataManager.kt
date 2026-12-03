@@ -22,7 +22,12 @@ class WidgetDataManager private constructor(context: Context) {
      * Libera recursos inmediatamente después de leer.
      */
     fun getCachedRate(): WidgetRateData {
-        val rate = prefs.getFloat(KEY_RATE, 0f).toDouble()
+        // Se guarda como texto, no como `Float`: un flotante de 32 bits convierte 954,55 en
+        // 954,549987…, así que el widget y el panel podrían diferir en cuanto se mostrara más
+        // de dos decimales. La clave `float` se conserva como respaldo para las instalaciones
+        // que todavía no han actualizado el widget.
+        val rate = prefs.getString(KEY_RATE_TEXT, null)?.toDoubleOrNull()
+            ?: prefs.getFloat(KEY_RATE, 0f).toDouble()
         val timestamp = prefs.getLong(KEY_TIMESTAMP, 0L)
         val source = prefs.getString(KEY_SOURCE, null) ?: "unknown"
 
@@ -39,7 +44,7 @@ class WidgetDataManager private constructor(context: Context) {
      */
     fun saveRate(rate: Double, timestamp: Long, source: String) {
         prefs.edit {
-            putFloat(KEY_RATE, rate.toFloat())
+            putString(KEY_RATE_TEXT, rate.toString())
             putLong(KEY_TIMESTAMP, timestamp)
             putString(KEY_SOURCE, source)
         }
@@ -51,6 +56,7 @@ class WidgetDataManager private constructor(context: Context) {
     fun clearCache() {
         prefs.edit {
             remove(KEY_RATE)
+            remove(KEY_RATE_TEXT)
             remove(KEY_TIMESTAMP)
             remove(KEY_SOURCE)
         }
@@ -58,7 +64,10 @@ class WidgetDataManager private constructor(context: Context) {
 
     companion object {
         private const val PREFS_NAME = "rate_widget_prefs"
+
+        /** Clave heredada (`Float`): solo se lee como respaldo, ya no se escribe. */
         private const val KEY_RATE = "rate"
+        private const val KEY_RATE_TEXT = "rate_text"
         private const val KEY_TIMESTAMP = "timestamp"
         private const val KEY_SOURCE = "source"
 

@@ -163,7 +163,7 @@ class DashboardViewModel @Inject constructor(
             }
 
             try {
-                when (val result = syncRates()) {
+                when (val result = syncRates(force = isUserInitiated)) {
                     is Result.Success -> {
                         val summary = result.data
                         _state.update {

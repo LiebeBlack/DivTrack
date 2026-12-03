@@ -14,7 +14,7 @@
 
     <!-- ============================== Bienvenida ============================== -->
     <string name="welcome_title">Tu dólar diario, claro y al día</string>
-    <string name="welcome_subtitle">Consulta las tasas, compara fuentes y convierte montos en una sola app.</string>
+    <string name="welcome_subtitle">Mira el dólar de hoy y convierte montos en segundos.</string>
     <string name="welcome_rates_title">Tasas claras, con su fuente</string>
     <string name="welcome_rates_body">El dólar oficial siempre ocupa el primer lugar. La tasa paralela es opcional y puedes activarla desde Ajustes.</string>
     <string name="welcome_calculator_title">Calculadora al instante</string>
@@ -26,30 +26,30 @@
     <string name="welcome_save_failed">No se pudo guardar. Comprueba el almacenamiento e inténtalo de nuevo.</string>
 
     <!-- ============================== Dashboard ============================== -->
-    <string name="dashboard_title">DivTrack</string>
+    <string name="dashboard_title">Dólar hoy</string>
     <string name="rate_card_title">Dólar %1$s</string>
     <string name="rate_provider">Fuente: %1$s</string>
-    <string name="rate_unavailable">Cotización oficial no disponible</string>
+    <string name="rate_unavailable">Tasa oficial no disponible</string>
     <string name="rate_loading_provider">Consultando fuentes oficiales…</string>
     <string name="rate_updated_at">Actualizado %1$s</string>
-    <string name="rate_stale_warning">La fuente no publica datos nuevos</string>
-    <string name="spread_title">Brecha paralelo / oficial</string>
+    <string name="rate_stale_warning">Este dato no se ha actualizado</string>
+    <string name="spread_title">Diferencia con el oficial</string>
     <string name="spread_value">%1$s por encima del oficial (%2$s)</string>
-    <string name="spread_unavailable">Se necesitan ambas tasas para calcular la brecha</string>
-    <string name="dashboard_disclaimer">Cotizaciones informativas de fuentes públicas; DivTrack no es una entidad oficial. Verifica los valores antes de operar.</string>
-    <string name="loading_rates">Cargando las tasas más recientes…</string>
+    <string name="spread_unavailable">Faltan tasas para calcular la diferencia</string>
+    <string name="dashboard_disclaimer">Tasas informativas de fuentes públicas. DivTrack no es una entidad oficial. Verifica el valor antes de operar.</string>
+    <string name="loading_rates">Actualizando las tasas…</string>
 
     <!-- ============================== Calculadora ============================== -->
     <string name="calculator_title">Calculadora</string>
     <string name="calculator_amount_usd">Monto en dólares</string>
     <string name="calculator_amount_bs">Monto en bolívares</string>
     <string name="calculator_rate_line">Tasa aplicada: %1$s Bs por USD</string>
-    <string name="calculator_hint">Escribe un monto y el resultado se calcula al instante, sin botones.</string>
-    <string name="calculator_no_rate">Sin tasas disponibles. Sincroniza desde el panel de tasas.</string>
+    <string name="calculator_hint">Escribe un monto. El resultado aparece al instante.</string>
+    <string name="calculator_no_rate">Sin tasas. Actualiza en la pestaña Tasas.</string>
     <string name="result_mirror_bs">Total en bolívares</string>
     <string name="result_mirror_usd">Total en USD</string>
     <string name="action_swap_direction">Invertir dirección</string>
-    <string name="action_copy_breakdown">Copiar desglose</string>
+    <string name="action_copy_breakdown">Copiar resultado</string>
     <string name="action_clear">Limpiar</string>
     <string name="copy_done">Desglose copiado al portapapeles</string>
     <string name="copy_title">DIVTRACK · CONVERSIÓN</string>
@@ -135,28 +135,6 @@
       Sistema de Actualización Inteligente. La app comprueba el último release publicado y
       descarga el APK con el gestor del sistema; la instalación la confirma Android.
     -->
-    <string name="settings_update_title">Actualizaciones</string>
-    <string name="settings_update_helper">Comprueba el último APK publicado en GitHub Releases. La instalación la confirma Android y la app no pide permisos nuevos.</string>
-    <string name="settings_update_installed">Versión instalada: %1$s</string>
-    <string name="settings_update_latest">Última publicada: %1$s</string>
-    <string name="settings_update_unreadable_version">No se pudo leer la versión instalada</string>
-    <string name="settings_update_available">Hay una versión nueva publicada</string>
-    <string name="settings_update_current">Estás en la última versión publicada</string>
-    <string name="settings_update_unknown">Todavía no se ha comprobado la versión</string>
-    <string name="settings_update_checked_at">Última comprobación: %1$s</string>
-    <string name="settings_update_published_at">Publicada el %1$s</string>
-    <string name="settings_update_size">APK de %1$s MB</string>
-    <string name="settings_update_check_now">Buscar actualización</string>
-    <string name="settings_update_checking">Comprobando…</string>
-    <string name="settings_update_download">Descargar actualización</string>
-    <string name="settings_update_downloading">Descargando…</string>
-    <string name="settings_update_downloading_percent">Descargando… %1$d %%</string>
-    <string name="settings_update_ready">Descarga lista para instalar</string>
-    <string name="settings_update_install">Instalar actualización</string>
-    <string name="settings_update_download_failed_state">La descarga falló. Puedes intentarlo otra vez</string>
-    <string name="settings_update_view_release">Ver el release publicado</string>
-    <string name="settings_update_check_failed">No se pudo comprobar si hay actualizaciones</string>
-    <string name="settings_update_download_failed">No se pudo iniciar la descarga</string>
     <!-- apk_missing / no_installer / allow_install viven en :app: son mensajes que lanza
          UpdateInstaller, que vive en el módulo de la app (nonTransitiveRClass=true). -->
     <string name="msg_update_available">Hay una versión nueva: %1$s</string>
@@ -178,11 +156,11 @@
     <string name="trend_flat">Sin cambios respecto al cierre anterior</string>
     <string name="msg_rates_updated">Tasas actualizadas</string>
     <string name="msg_partial_update">Actualización parcial: una de las fuentes no respondió</string>
-    <string name="msg_offline_showing_cache">Sin conexión. Mostrando última actualización</string>
-    <string name="msg_offline_no_data">Sin conexión y sin datos guardados</string>
-    <string name="msg_stale_data">Una o más fuentes no publican datos nuevos: se muestra su última publicación</string>
-    <string name="msg_parallel_missing">La tasa paralela aún no tiene datos guardados: aparecerá aquí en cuanto alguna fuente la publique</string>
-    <string name="msg_cache_rebuilt">La base de datos local estaba dañada y se reconstruyó: las tasas guardadas volverán con la próxima sincronización</string>
+    <string name="msg_offline_showing_cache">Sin conexión. Se muestran las últimas tasas guardadas.</string>
+    <string name="msg_offline_no_data">Sin conexión y sin tasas guardadas</string>
+    <string name="msg_stale_data">Hay una tasa sin actualizar. Se muestra el último dato publicado.</string>
+    <string name="msg_parallel_missing">La tasa paralela todavía no tiene datos. Aparecerá cuando una fuente la publique.</string>
+    <string name="msg_cache_rebuilt">Se reconstruyó la base de datos local. Las tasas vuelven con la próxima actualización.</string>
     <string name="msg_providers_checked">Fuentes OK: %1$d de %2$d</string>
     <string name="settings_providers_check_failed">No se pudieron comprobar las fuentes. Intenta de nuevo</string>
 

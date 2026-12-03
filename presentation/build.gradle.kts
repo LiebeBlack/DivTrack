@@ -10,6 +10,8 @@ plugins {
 android {
     namespace = "com.liebeblack.divtrack.presentation"
     compileSdk = 37
+    // 37.1: lo exigen las librerías de Compose 1.13.1 (BOM 2026.12.00).
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 31

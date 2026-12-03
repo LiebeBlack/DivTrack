@@ -9,6 +9,7 @@ import com.liebeblack.divtrack.core.common.utils.AppConstants
 import com.liebeblack.divtrack.core.common.utils.ProviderIds
 import com.liebeblack.divtrack.core.database.DatabaseRebuildTracker
 import com.liebeblack.divtrack.core.database.datasource.RateLocalDataSource
+import com.liebeblack.divtrack.core.database.entity.RateHistoryEntity
 import com.liebeblack.divtrack.core.datastore.UserPreferencesDataSource
 import com.liebeblack.divtrack.core.datastore.model.UserPreferences
 import com.liebeblack.divtrack.core.network.monitor.ConnectivityObserver
@@ -31,6 +32,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOn
@@ -84,6 +86,16 @@ class RateRepositoryImpl @Inject constructor(
     private val syncMutex = Mutex()
 
     /**
+     * Última pasada exitosa de este proceso y cuándo terminó.
+     *
+     * Sirve para que abrir una segunda pantalla justo después no repita la sincronización
+     * entera: el mutex serializa las pasadas, pero no comparte su resultado, así que el segundo
+     * llamador pagaba otra ronda completa de red.
+     */
+    private var lastSuccess: SyncSummary? = null
+    private var lastSuccessAtMillis: Long = 0L
+
+    /**
      * Última lista de tasas servida a la UI en este proceso. Se actualiza con cada emisión
      * de Room que traiga contenido, **no** se borra si la base se reconstruye vacía (la
      * memoria es el único sitio donde quedan esas tasas) y se sirve cuando la lectura falla
@@ -111,11 +123,24 @@ class RateRepositoryImpl @Inject constructor(
      * panel. El respaldo correcto es seguir mostrando las tasas guardadas, no quedarse mudo.
      */
     private fun customRatePreferences(): Flow<UserPreferences> =
-        preferencesDataSource.preferences.catch { throwable ->
-            if (throwable is CancellationException) throw throwable
-            logger.warn(TAG, "Preferencias ilegibles: se usan las tasas automáticas", throwable)
-            emit(UserPreferences())
-        }
+        preferencesDataSource.preferences
+            // Al flujo de tasas solo le importan las dos tasas manuales: sin esta proyección,
+            // cambiar el tema o la densidad re-emitía el `UserPreferences` completo y
+            // reconstruía la lista entera en el panel, la calculadora, el widget y la
+            // notificación a la vez, sin que hubiera cambiado ninguna tasa.
+            .map { preferences -> preferences.withCustomRatesOnly() }
+            .distinctUntilChanged()
+            .catch { throwable ->
+                if (throwable is CancellationException) throw throwable
+                logger.warn(TAG, "Preferencias ilegibles: se usan las tasas automáticas", throwable)
+                emit(UserPreferences())
+            }
+
+    /** Proyección con lo único que le importa al flujo de tasas: las tasas manuales. */
+    private fun UserPreferences.withCustomRatesOnly(): UserPreferences = UserPreferences(
+        customOfficialRate = customOfficialRate,
+        customParallelRate = customParallelRate,
+    )
 
     private fun cachedRates(): Flow<List<ExchangeRate>> =
         localDataSource.observeCurrentRates()
@@ -150,9 +175,9 @@ class RateRepositoryImpl @Inject constructor(
 
     override fun observeCacheRebuild(): Flow<Boolean> = databaseRebuildTracker.rebuilt
 
-    override suspend fun refreshRates(): Result<SyncSummary> = withContext(ioDispatcher) {
+    override suspend fun refreshRates(force: Boolean): Result<SyncSummary> = withContext(ioDispatcher) {
         try {
-            syncMutex.withLock { performRatesRefresh() }
+            syncMutex.withLock { performRatesRefresh(force) }
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (exception: Exception) {
@@ -304,7 +329,7 @@ class RateRepositoryImpl @Inject constructor(
         null
     }
 
-    private suspend fun performRatesRefresh(): Result<SyncSummary> =
+    private suspend fun performRatesRefresh(force: Boolean): Result<SyncSummary> =
         withTimeoutOrNull(SYNC_TOTAL_TIMEOUT_MILLIS) {
             // Fallo rápido: sin conectividad no se espera al timeout para decir "sin conexión".
             // El usuario ve el aviso al instante y se ahorra el trabajo de red. Es una pista,
@@ -314,6 +339,21 @@ class RateRepositoryImpl @Inject constructor(
                 logger.warn(TAG, "Sincronización omitida: el sistema no reporta ninguna red activa")
                 return@withTimeoutOrNull Result.Error(DataError.Network(message = "Sin conexión a internet"))
             }
+
+            // Puerta de frescura: abrir la calculadora justo después de que el panel
+            // sincronizara lanzaba una SEGUNDA pasada completa. Dentro de la ventana se
+            // devuelve la pasada recién terminada sin tocar la red; un refresco pedido por el
+            // usuario (`force`) nunca se salta, porque su respuesta es lo que se pidió.
+            val recent = lastSuccess
+            if (!force &&
+                recent != null &&
+                timeProvider.nowMillis() - lastSuccessAtMillis < SYNC_COALESCE_WINDOW_MILLIS
+            ) {
+                return@withTimeoutOrNull Result.Success(recent)
+            }
+            // A partir de aquí la pasada es real: si falla, la siguiente no debe reutilizar el
+            // éxito anterior y tiene que volver a intentarlo.
+            lastSuccess = null
 
             val outcome = providerRegistry.fetchLatest(preferredProviderId())
 
@@ -325,15 +365,16 @@ class RateRepositoryImpl @Inject constructor(
 
             val epochDay = timeProvider.today().toEpochDay()
 
+            // Una lectura para toda la tendencia: antes cada tasa hacía su propia consulta de
+            // cierre anterior (y otra de respaldo), así que una pasada abría hasta cuatro
+            // `SELECT` pequeños. Ahora son dos, sin importar cuántas tasas haya.
+            val trend = readTrendContext(epochDay)
+
             val entities = outcome.rates.mapNotNull { resolved ->
                 val source = RateSource.fromKey(resolved.rate.sourceKey) ?: return@mapNotNull null
                 resolved.rate.toEntity(
                     providerId = resolved.providerId,
-                    previousClose = previousCloseOrNull(
-                        source = source,
-                        epochDay = epochDay,
-                        currentValue = resolved.rate.value,
-                    ),
+                    previousClose = trend.previousCloseFor(source, resolved.rate.value),
                     fetchedAtMillis = outcome.fetchedAtMillis,
                 )
             }
@@ -371,51 +412,58 @@ class RateRepositoryImpl @Inject constructor(
                 logger.warn(TAG, "Sincronización parcial: ${entities.size} tasas, ${outcome.failures.size} fallos")
             }
 
-            Result.Success(
-                SyncSummary(
-                    updatedSources = entities.mapNotNull { entity -> RateSource.fromKey(entity.source) },
-                    providerIds = outcome.providerIds,
-                    failures = outcome.failures,
-                    fetchedAtMillis = outcome.fetchedAtMillis,
-                ),
+            val summary = SyncSummary(
+                updatedSources = entities.mapNotNull { entity -> RateSource.fromKey(entity.source) },
+                providerIds = outcome.providerIds,
+                failures = outcome.failures,
+                fetchedAtMillis = outcome.fetchedAtMillis,
             )
+            lastSuccess = summary
+            lastSuccessAtMillis = timeProvider.nowMillis()
+            Result.Success(summary)
         } ?: Result.Error(DataError.Timeout(message = "La sincronización agotó el tiempo máximo"))
 
     /**
-     * Cierre anterior en este orden:
-     * 1. Última fila del cierre diario con día menor a hoy (el caso normal).
-     * 2. El valor vigente previo, para que la primera sincronización ya muestre tendencia.
+     * Contexto de tendencia de una pasada: cierres anteriores y valores vigentes, cada uno en
+     * una sola consulta.
      */
-    private suspend fun resolvePreviousClose(
-        source: RateSource,
-        epochDay: Long,
-        currentValue: Double,
-    ): Double? {
-        localDataSource.previousClose(source.key, epochDay)?.let { return it.value }
-        return localDataSource.currentRate(source.key)?.value?.takeIf { it != currentValue }
+    private class TrendContext(
+        private val closes: Map<String, RateHistoryEntity>,
+        private val currentValues: Map<String, Double>,
+    ) {
+        /**
+         * Cierre anterior en este orden:
+         * 1. Última fila del cierre diario con día menor a hoy (el caso normal).
+         * 2. El valor vigente previo, para que la primera sincronización ya muestre tendencia.
+         */
+        fun previousCloseFor(source: RateSource, currentValue: Double): Double? {
+            closes[source.key]?.let { close -> return close.value }
+            return currentValues[source.key]?.takeIf { value -> value != currentValue }
+        }
     }
 
     /**
-     * [resolvePreviousClose] a prueba de fallos.
+     * Lee la tendencia a prueba de fallos.
      *
-     * Si el cierre anterior no se puede leer (fila ilegible, base en reconstrucción), la
-     * sincronización continúa y la flecha de tendencia se queda sin dato: que un adorno de la
-     * UI impida guardar el valor del día sería peor que el adorno. El commit, en cambio, sí
-     * aborta la operación: sin escritura no hay nada nuevo que contar.
+     * Si no se puede leer (base en reconstrucción, fila ilegible), la sincronización continúa y
+     * la flecha se queda sin dato: que un adorno de la UI impida guardar la tasa del día sería
+     * peor que el adorno. El commit, en cambio, sí aborta: sin escritura no hay nada que contar.
      */
-    private suspend fun previousCloseOrNull(
-        source: RateSource,
-        epochDay: Long,
-        currentValue: Double,
-    ): Double? =
+    private suspend fun readTrendContext(epochDay: Long): TrendContext =
         try {
-            resolvePreviousClose(source, epochDay, currentValue)
+            TrendContext(
+                closes = localDataSource.previousCloses(epochDay)
+                    .associateBy { close -> close.source },
+                currentValues = localDataSource.currentRates()
+                    .associate { rate -> rate.source to rate.value },
+            )
         } catch (exception: SQLiteException) {
             logger.warn(
                 TAG,
-                "No se pudo leer el cierre anterior de ${source.key}: ${exception.message}",
+                "No se pudo leer el cierre anterior: la sincronización sigue sin tendencia",
+                exception,
             )
-            null
+            TrendContext(emptyMap(), emptyMap())
         }
 
     private suspend fun pruneOldDailyCloses() {
@@ -458,5 +506,12 @@ class RateRepositoryImpl @Inject constructor(
          * proveedores en paralelo con timeouts de 10s.
          */
         const val SYNC_TOTAL_TIMEOUT_MILLIS: Long = 15L * 1_000L
+
+        /**
+         * Ventana en la que una segunda pantalla reutiliza la pasada que acaba de terminar en
+         * vez de repetirla. Diez segundos cubren el arranque (panel y calculadora abriéndose
+         * juntos) y son demasiado pocos para que un refresco manual se coma un dato viejo.
+         */
+        const val SYNC_COALESCE_WINDOW_MILLIS: Long = 10_000L
     }
 }

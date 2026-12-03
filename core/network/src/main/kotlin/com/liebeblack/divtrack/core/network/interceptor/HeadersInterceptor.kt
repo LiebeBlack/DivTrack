@@ -12,8 +12,9 @@ import okhttp3.Response
  *   proveedores están detrás de un CDN que filtra clientes sin `User-Agent` reconocible, y un
  *   `User-Agent` opaco devuelve 403 en lugar de datos. Un 403 se lee en la app como "la fuente
  *   está fallando", así que conviene no provocarlo.
- * - `Cache-Control: no-cache` en las peticiones de tasas: se quiere revalidar con el servidor
- *   (que responde 304 si nada cambió), no servir una copia vieja. Room ya es la caché de la UI.
+ * - `Cache-Control: no-cache` en todas las peticiones: la app no guarda respuestas HTTP, pero la
+ *   cabecera impide que una caché intermedia (el CDN del proveedor) devuelva una copia rancia.
+ *   Room es la única caché de la app.
  */
 class HeadersInterceptor(
     private val userAgent: String = USER_AGENT,

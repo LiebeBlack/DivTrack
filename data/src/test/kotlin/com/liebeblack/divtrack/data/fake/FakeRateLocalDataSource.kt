@@ -55,11 +55,17 @@ class FakeRateLocalDataSource : RateLocalDataSource {
         return currentRates.value.firstOrNull { it.source == source }
     }
 
-    override suspend fun previousClose(source: String, epochDay: Long): RateHistoryEntity? {
+    override suspend fun previousCloses(epochDay: Long): List<RateHistoryEntity> {
         failIfAsked(failReads)
         return dailyCloses.value
-            .filter { it.source == source && it.epochDay < epochDay }
-            .maxByOrNull { it.epochDay }
+            .filter { close -> close.epochDay < epochDay }
+            .groupBy { close -> close.source }
+            .mapNotNull { (_, closes) -> closes.maxByOrNull { close -> close.epochDay } }
+    }
+
+    override suspend fun currentRates(): List<CurrentRateEntity> {
+        failIfAsked(failReads)
+        return currentRates.value
     }
 
     override suspend fun pruneDailyCloses(beforeEpochDay: Long): Int {

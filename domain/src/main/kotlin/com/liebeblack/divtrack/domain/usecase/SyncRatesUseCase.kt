@@ -14,5 +14,6 @@ import javax.inject.Inject
 class SyncRatesUseCase @Inject constructor(
     private val repository: RateRepository,
 ) {
-    suspend operator fun invoke(): Result<SyncSummary> = repository.refreshRates()
+    suspend operator fun invoke(force: Boolean = false): Result<SyncSummary> =
+        repository.refreshRates(force)
 }

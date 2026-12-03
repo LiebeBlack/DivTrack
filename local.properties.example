@@ -22,11 +22,3 @@ exchangerateapi.baseUrl=https://open.er-api.com/
 # DolarVZLA: CDN estático con el cierre oficial del BCV (sin API key, sin rate limit)
 dolarvzla.baseUrl=https://rates.dolarvzla.com/
 
-# --- Módulo de actualizaciones (GitHub Releases) ---
-# API pública de GitHub, donde el flujo de publicación deja el APK vigente en un release
-# rolling con etiqueta `latest`.
-github.apiBaseUrl=https://api.github.com/
-# Repositorio consultado, en formato `usuario/repositorio` (sin .git). Si publicas tu copia
-# en otro sitio, cambia SOLO esta línea: no hay ningún slug escrito en el código Kotlin.
-github.repository=LiebeBlack/b
-

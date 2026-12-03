@@ -25,6 +25,8 @@ val releaseSigningReady = releaseKeystoreFile != null &&
 android {
     namespace = "com.liebeblack.divtrack.lite"
     compileSdk = 37
+    // 37.1: lo exigen las librerías de Compose 1.13.1 (BOM 2026.12.00).
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "com.liebeblack.divtrack.lite"
@@ -88,9 +90,6 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
-        }
-        jniLibs {
-            keepDebugSymbols += setOf("**/libandroidx.graphics.path.so", "**/libdatastore_shared_counter.so")
         }
     }
 }

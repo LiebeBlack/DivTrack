@@ -47,7 +47,7 @@ class RateWidgetProvider : AppWidgetProvider() {
         when (intent.action) {
             ACTION_REFRESH -> {
                 // Actualización manual: disparar WorkManager
-                RateWidgetWorker.enqueueUpdate(context, manual = true)
+                RateWidgetWorker.enqueueUpdate(context)
             }
         }
     }

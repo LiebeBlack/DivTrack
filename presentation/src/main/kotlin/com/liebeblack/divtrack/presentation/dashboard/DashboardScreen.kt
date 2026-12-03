@@ -25,7 +25,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -67,12 +66,10 @@ fun DashboardRoute(viewModel: DashboardViewModel = hiltViewModel()) {
     // pueda saltarse el trabajo de las pantallas que lo reciben.
     val onIntent = remember(viewModel) { viewModel::onIntent }
 
-    // Volver a la app (o a esta pestaña) no deja la tasa vieja en pantalla: el ViewModel mira
-    // la edad real del dato y no toca la red si lo que se muestra es reciente. Hacen falta las
-    // dos señales porque una pestaña no se recompone al volver del segundo plano: `ON_START`
-    // cubre el regreso con el panel delante y `LaunchedEffect` el caso de volver a la pestaña
-    // (el panel es la raíz de la pila, así que su composición se recrea al entrar en ella).
-    LaunchedEffect(Unit) { onIntent(DashboardIntent.OnResumed) }
+    // Volver a la app no deja la tasa vieja en pantalla: el ViewModel mira la edad real del
+    // dato y no toca la red si lo que se muestra es reciente. Basta `ON_START`: al registrar
+    // el observador, el ciclo de vida entrega el estado actual, así que la primera composición
+    // ya cuenta como reanudación (y un `LaunchedEffect` extra solo duplicaba el intent).
     LifecycleEventEffect(Lifecycle.Event.ON_START) { onIntent(DashboardIntent.OnResumed) }
 
     CollectEffects(viewModel.effects) { effect ->
@@ -166,63 +163,27 @@ fun DashboardScreen(
                             textAlign = TextAlign.Center,
                         )
                     }
-                } else {
-                    // La caché se recreó: sin este aviso, que las tasas guardadas hayan
-                    // desaparecido parecería un fallo misterioso. Se apaga cuando una
-                    // sincronización vuelve a escribir datos.
-                    if (state.cacheRebuilt) {
-                        item(key = "cache-rebuilt") {
-                            DashboardNotice(message = stringResource(R.string.msg_cache_rebuilt))
-                        }
-                    }
+                }
 
-                    // El snackbar se va solo; este aviso permanece mientras no haya conexión,
-                    // que es lo que el usuario necesita saber mientras mira tasas guardadas.
-                    if (state.isOffline && state.hasData) {
-                        item(key = "offline") {
-                            DashboardNotice(
-                                message = errorMessage
-                                    ?: stringResource(R.string.msg_offline_showing_cache),
-                            )
-                        }
-                    }
-
-                    if (state.hasStaleData) {
-                        item(key = "stale") {
-                            DashboardNotice(message = stringResource(R.string.msg_stale_data))
-                        }
-                    }
-
-                    // Almacenamiento incompleto: la paralela está encendida y no hay ninguna
-                    // fila suya en Room (su proveedor no la publicó todavía). Antes, la tarjeta
-                    // simplemente no aparecía y el usuario que la había activado no sabía por
-                    // qué; ahora se dice qué falta y qué va a pasar. `hasData` evita el aviso
-                    // redundante cuando ya se muestra el estado de error sin datos.
-                    if (!state.isLoading && state.hasData && state.showParallelRate && parallelRate == null) {
-                        item(key = "parallel-missing") {
-                            DashboardNotice(message = stringResource(R.string.msg_parallel_missing))
-                        }
-                    }
-
-                    if (officialRate == null && !state.hasData) {
-                        item(key = "error") {
-                            ErrorState(
-                                message = errorMessage
-                                    ?: stringResource(R.string.msg_offline_no_data),
-                                retryLabel = stringResource(R.string.action_retry),
-                                onRetry = onRetry,
-                                secondaryLabel = if (state.isConnectivityProblem) {
-                                    stringResource(R.string.action_open_network_settings)
-                                } else {
-                                    null
-                                },
-                                onSecondaryAction = if (state.isConnectivityProblem) {
-                                    onOpenNetworkSettings
-                                } else {
-                                    null
-                                },
-                            )
-                        }
+                // Sin datos no hay cifra que enseñar: el error ocupa el lugar de la tarjeta.
+                if (!state.isLoading && officialRate == null && !state.hasData) {
+                    item(key = "error") {
+                        ErrorState(
+                            message = errorMessage
+                                ?: stringResource(R.string.msg_offline_no_data),
+                            retryLabel = stringResource(R.string.action_retry),
+                            onRetry = onRetry,
+                            secondaryLabel = if (state.isConnectivityProblem) {
+                                stringResource(R.string.action_open_network_settings)
+                            } else {
+                                null
+                            },
+                            onSecondaryAction = if (state.isConnectivityProblem) {
+                                onOpenNetworkSettings
+                            } else {
+                                null
+                            },
+                        )
                     }
                 }
 
@@ -283,6 +244,42 @@ fun DashboardScreen(
                             percentText = state.spreadPercentText,
                             absoluteText = state.spreadAbsoluteText,
                         )
+                    }
+                }
+
+                // Los avisos explican el dato de arriba, así que van después de la cifra: la
+                // caché recreada, la falta de conexión, el dato rancio y la paralela que aún no
+                // tiene filas guardadas. Antes iban primero y empujaban la tasa fuera de la
+                // primera pantalla de un teléfono pequeño.
+                if (!state.isLoading && state.cacheRebuilt) {
+                    item(key = "cache-rebuilt") {
+                        DashboardNotice(message = stringResource(R.string.msg_cache_rebuilt))
+                    }
+                }
+
+                if (!state.isLoading && state.isOffline && state.hasData) {
+                    item(key = "offline") {
+                        DashboardNotice(
+                            message = errorMessage
+                                ?: stringResource(R.string.msg_offline_showing_cache),
+                        )
+                    }
+                }
+
+                if (!state.isLoading && state.hasStaleData) {
+                    item(key = "stale") {
+                        DashboardNotice(message = stringResource(R.string.msg_stale_data))
+                    }
+                }
+
+                if (
+                    !state.isLoading &&
+                    state.hasData &&
+                    state.showParallelRate &&
+                    parallelRate == null
+                ) {
+                    item(key = "parallel-missing") {
+                        DashboardNotice(message = stringResource(R.string.msg_parallel_missing))
                     }
                 }
 

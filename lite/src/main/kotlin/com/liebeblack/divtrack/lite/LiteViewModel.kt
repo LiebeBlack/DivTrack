@@ -30,8 +30,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
 
 enum class LiteSyncError {
     OFFLINE,
@@ -191,11 +189,11 @@ class LiteViewModel @Inject constructor(
         isRefreshing.value = true
         refreshJob = viewModelScope.launch {
             try {
-                val result = withTimeoutOrNull(SYNC_TOTAL_TIMEOUT_SECONDS.seconds) {
-                    syncRates()
-                } ?: Result.Error(
-                    DataError.Timeout(message = "La sincronización agotó el tiempo máximo"),
-                )
+                // Sin segundo cronómetro: el repositorio ya acota la pasada completa (red +
+                // escritura) con su propio `withTimeoutOrNull` de 15 s. Este de 30 s era código
+                // muerto y, si llegara a dispararse, informaría un timeout falso con la red ya
+                // respondida. Es la misma corrección que se aplicó a la calculadora.
+                val result = syncRates()
 
                 when (result) {
                     is Result.Success -> {
@@ -275,7 +273,6 @@ class LiteViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
-        const val SYNC_TOTAL_TIMEOUT_SECONDS = 30
         const val MAX_DECIMALS = 2
         const val MAX_INTEGER_DIGITS = 12
     }

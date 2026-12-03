@@ -17,9 +17,6 @@ object AppConstants {
 
     const val DATABASE_NAME: String = "divtrack.db"
 
-    /** Caché HTTP en disco: 10 MB alcanzan de sobra para dos endpoints pequeños. */
-    const val HTTP_CACHE_BYTES: Long = 10L * 1024L * 1024L
-
     /** Hora legal de Venezuela: todas las "fechas de cierre" se calculan aquí. */
     const val TIME_ZONE_ID: String = "America/Caracas"
 
@@ -50,13 +47,14 @@ object AppConstants {
      * publicó algo más reciente.
      *
      * - [STALE_RATE_HOURS]: el oficial lo publica el BCV **en días bancarios** (~1 vez/día de
-     *   lunes a viernes). 48h de margen cubre fin de semana normal: el cierre del viernes
-     *   cumple 72h el lunes a medianoche, así que 48h permite una ventana razonable sin
-     *   falsas alarmas frecuentes.
+     *   lunes a viernes). Con 96h el cierre del viernes sigue siendo válido el lunes por la
+     *   mañana (72h) y también después de un puente de tres días. Con 48h la app marcaba «la
+     *   fuente no publica datos nuevos» todos los lunes y volvía a molestar a los proveedores
+     *   de cola sin motivo, que es justo lo que el umbral existe para evitar.
      * - [STALE_PARALLEL_HOURS]: umbral más estricto para el paralelo, que se mueve
      *   continuamente durante el día. 4h permite actualizar en tiempo casi real.
      */
-    const val STALE_RATE_HOURS: Long = 48
+    const val STALE_RATE_HOURS: Long = 96
     const val STALE_PARALLEL_HOURS: Long = 4
 
     /**
@@ -69,29 +67,6 @@ object AppConstants {
      * la calculadora no puedan divergir aplicando la misma regla con números distintos.
      */
     const val RATE_RESUME_REFRESH_AFTER_MILLIS: Long = 15L * 60L * 1000L
-
-    // --- Módulo de actualizaciones (Sistema de Actualización Inteligente) ---
-
-    /**
-     * Ventana mínima entre comprobaciones de versión **automáticas**.
-     *
-     * La comprobación consulta la API pública de GitHub, que limita a 60 peticiones por
-     * hora y por IP sin autenticar. Con esta ventana, entrar y salir de Ajustes (o el
-     * arranque repetido de la app) no consume solicitudes; el botón «Buscar actualización» del
-     * usuario sí la ignora a propósito, porque ahí la respuesta es lo que se pidió.
-     */
-    const val UPDATE_CHECK_MIN_INTERVAL_MILLIS: Long = 6L * 60L * 60L * 1000L
-
-    /**
-     * Periodicidad del trabajo de comprobación en segundo plano.
-     *
-     * Un día es el ritmo real de publicación de este proyecto, y es también lo que hace
-     * que la comprobación de fondo no sea un latido de red.
-     */
-    const val UPDATE_CHECK_INTERVAL_HOURS: Long = 24L
-
-    /** Tipo MIME de un APK; lo usan el descargador (`:data`) y el instalador (`:app`). */
-    const val APK_MIME_TYPE: String = "application/vnd.android.package-archive"
 
     /**
      * Circuit breaker de proveedores.
@@ -113,7 +88,8 @@ object SourceKeys {
     const val OFICIAL: String = "oficial"
     const val PARALELO: String = "paralelo"
 
-    val all: List<String> = listOf(OFICIAL, PARALELO)
+    /** `Set`: se consulta con `in` en cada tasa de cada proveedor; la lista era un escaneo. */
+    val all: Set<String> = setOf(OFICIAL, PARALELO)
 }
 
 /**

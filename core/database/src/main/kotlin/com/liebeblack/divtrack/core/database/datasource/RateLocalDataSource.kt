@@ -22,7 +22,11 @@ interface RateLocalDataSource {
 
     suspend fun currentRate(source: String): CurrentRateEntity?
 
-    suspend fun previousClose(source: String, epochDay: Long): RateHistoryEntity?
+    /** Cierres anteriores a [epochDay], uno por fuente: toda la tendencia en una consulta. */
+    suspend fun previousCloses(epochDay: Long): List<RateHistoryEntity>
+
+    /** Tasas vigentes guardadas, una por fuente. */
+    suspend fun currentRates(): List<CurrentRateEntity>
 
     suspend fun pruneDailyCloses(beforeEpochDay: Long): Int
 
@@ -51,8 +55,10 @@ class RoomRateLocalDataSource @Inject constructor(
 
     override suspend fun currentRate(source: String): CurrentRateEntity? = dao.currentRate(source)
 
-    override suspend fun previousClose(source: String, epochDay: Long): RateHistoryEntity? =
-        dao.previousClose(source, epochDay)
+    override suspend fun previousCloses(epochDay: Long): List<RateHistoryEntity> =
+        dao.previousCloses(epochDay)
+
+    override suspend fun currentRates(): List<CurrentRateEntity> = dao.currentRates()
 
     override suspend fun pruneDailyCloses(beforeEpochDay: Long): Int =
         dao.pruneDailyCloses(beforeEpochDay)

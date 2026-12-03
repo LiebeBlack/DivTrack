@@ -30,7 +30,15 @@ interface RateRepository {
      */
     fun observeCacheRebuild(): Flow<Boolean>
 
-    suspend fun refreshRates(): Result<SyncSummary>
+    /**
+     * Sincroniza contra los proveedores.
+     *
+     * @param force `true` cuando la pasada la pidió el usuario (refresco manual o reintento
+     *   explícito): nunca se reutiliza una pasada reciente, porque la respuesta es justo lo que
+     *   se pidió. En segundo plano o al abrir una pantalla puede reutilizarse la pasada que
+     *   acaba de terminar, y eso es lo que evita dos rondas de red seguidas al arrancar.
+     */
+    suspend fun refreshRates(force: Boolean = false): Result<SyncSummary>
 
     suspend fun testProviders(): ProviderDiagnostics
 

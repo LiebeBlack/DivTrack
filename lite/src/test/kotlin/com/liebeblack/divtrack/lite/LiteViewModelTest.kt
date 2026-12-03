@@ -239,7 +239,7 @@ private class FakeLiteRateRepository : RateRepository {
 
     override fun observeRates(): Flow<List<ExchangeRate>> = rates
     override fun observeCacheRebuild(): Flow<Boolean> = MutableStateFlow(false)
-    override suspend fun refreshRates(): Result<SyncSummary> {
+    override suspend fun refreshRates(force: Boolean): Result<SyncSummary> {
         refreshCalls++
         return refreshResult
     }

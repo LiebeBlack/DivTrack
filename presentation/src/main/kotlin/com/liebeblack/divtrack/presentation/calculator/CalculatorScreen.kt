@@ -84,10 +84,9 @@ fun CalculatorRoute(viewModel: CalculatorViewModel = hiltViewModel()) {
 
     // Volver a la app (o a esta pestaña) no deja la calculadora convirtiendo con la tasa de la
     // mañana: el ViewModel mira cuándo fue el último intento y no toca la red si acaba de
-    // comprobarlo. Hacen falta las dos señales por el mismo motivo que en el panel: `ON_START`
-    // cubre el regreso con la pantalla delante y `LaunchedEffect` el caso de volver a la
-    // pestaña (esta composición se recrea al entrar en ella).
-    LaunchedEffect(Unit) { onIntent(CalculatorIntent.OnResumed) }
+    // comprobarlo. Basta `ON_START`: al registrar el observador, el ciclo de vida entrega el
+    // estado actual, así que la primera composición ya cuenta como reanudación. Tener además un
+    // `LaunchedEffect` disparaba el mismo intent dos veces en cada apertura.
     LifecycleEventEffect(Lifecycle.Event.ON_START) { onIntent(CalculatorIntent.OnResumed) }
 
     CollectEffects(viewModel.effects) { effect ->
@@ -223,7 +222,7 @@ fun CalculatorScreen(
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodySmall,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
@@ -309,7 +308,11 @@ fun CalculatorScreen(
                 Button(
                     onClick = { onIntent(CalculatorIntent.CopyBreakdown) },
                     enabled = state.canCopy,
-                    modifier = Modifier.fillMaxWidth(),
+                    // 56 dp: el mínimo cómodo para un dedo con poca precisión. Un botón de
+                    // 40 dp por defecto se falla más de lo que parece en un teléfono grande.
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp),
                 ) {
                     Icon(imageVector = Icons.Filled.Share, contentDescription = null)
                     Spacer(modifier = Modifier.width(Spacing.sm))
@@ -326,7 +329,7 @@ fun CalculatorScreen(
                     Text(
                         text = hintText,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.bodyMedium,
                         color = if (state.hasRate) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         } else {
@@ -366,7 +369,7 @@ private fun ResultRow(
         Text(
             text = label,
             modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )

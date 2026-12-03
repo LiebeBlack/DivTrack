@@ -44,7 +44,7 @@ class FakeRateRepository : RateRepository {
 
     override fun observeCacheRebuild(): Flow<Boolean> = cacheRebuild
 
-    override suspend fun refreshRates(): Result<SyncSummary> {
+    override suspend fun refreshRates(force: Boolean): Result<SyncSummary> {
         refreshCalls++
         return refreshResult
     }

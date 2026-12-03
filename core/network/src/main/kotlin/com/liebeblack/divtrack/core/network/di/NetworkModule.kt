@@ -1,11 +1,9 @@
 package com.liebeblack.divtrack.core.network.di
 
-import android.content.Context
 import com.liebeblack.divtrack.core.common.logging.Logger
 import com.liebeblack.divtrack.core.common.time.TimeProvider
 import com.liebeblack.divtrack.core.common.utils.AppConstants
 import com.liebeblack.divtrack.core.network.BuildConfig
-import com.liebeblack.divtrack.core.network.interceptor.CacheFallbackInterceptor
 import com.liebeblack.divtrack.core.network.interceptor.HeadersInterceptor
 import com.liebeblack.divtrack.core.network.interceptor.LoggingInterceptorFactory
 import com.liebeblack.divtrack.core.network.interceptor.RetryInterceptor
@@ -25,14 +23,11 @@ import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
-import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
-import okhttp3.Cache
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
@@ -48,8 +43,6 @@ import retrofit2.converter.kotlinx.serialization.asConverterFactory
 object NetworkModule {
 
     private const val JSON_MEDIA_TYPE = "application/json"
-    private const val HTTP_CACHE_DIRECTORY = "http_rates"
-
     @Provides
     @Singleton
     fun provideJson(): Json = Json {
@@ -62,16 +55,8 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideHttpCache(@ApplicationContext context: Context): Cache = Cache(
-        directory = File(context.cacheDir, HTTP_CACHE_DIRECTORY),
-        maxSize = AppConstants.HTTP_CACHE_BYTES,
-    )
-
-    @Provides
-    @Singleton
-    fun provideOkHttpClient(cache: Cache): OkHttpClient {
+    fun provideOkHttpClient(): OkHttpClient {
         val builder = OkHttpClient.Builder()
-            .cache(cache)
             // `callTimeout` es el techo de la petición COMPLETA (conexión + reintentos +
             // lectura). Es la garantía que evita el clásico "la app se quedó pensando":
             // sin él, tres intentos con timeouts de 8/12 s podían tener la pantalla girando
@@ -82,9 +67,6 @@ object NetworkModule {
             .writeTimeout(AppConstants.HTTP_WRITE_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .addInterceptor(HeadersInterceptor())
-            // El orden importa: CacheFallback envuelve a Retry, de modo que si todos los
-            // reintentos fallan, todavía se puede responder desde la caché en disco.
-            .addInterceptor(CacheFallbackInterceptor())
             .addInterceptor(RetryInterceptor())
 
         // Logging solo en debug (null en release: ni coste ni filtrado de datos).

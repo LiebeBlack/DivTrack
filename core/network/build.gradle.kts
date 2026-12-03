@@ -23,6 +23,7 @@ fun configuredValue(key: String, fallback: String): String =
 android {
     namespace = "com.liebeblack.divtrack.core.network"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 31
@@ -46,22 +47,6 @@ android {
             "String",
             "DOLARVZLA_BASE_URL",
             "\"${configuredValue("dolarvzla.baseUrl", "https://rates.dolarvzla.com/")}\"",
-        )
-
-        // API pública de GitHub (v3), usada por el módulo de actualizaciones para leer el
-        // release rolling que publica CI en cada push a main. Se configura con
-        // `github.apiBaseUrl` y `github.repository` en local.properties: el slug del
-        // repositorio no está en el código Kotlin y se puede apuntar a un fork sin tocar
-        // una línea de fuente.
-        buildConfigField(
-            "String",
-            "GITHUB_API_BASE_URL",
-            "\"${configuredValue("github.apiBaseUrl", "https://api.github.com/")}\"",
-        )
-        buildConfigField(
-            "String",
-            "GITHUB_REPOSITORY",
-            "\"${configuredValue("github.repository", "LiebeBlack/b")}\"",
         )
     }
 

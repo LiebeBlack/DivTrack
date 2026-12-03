@@ -231,7 +231,10 @@ fun RateCard(
                     Text(
                         text = providerText,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.labelSmall,
+                        // `bodySmall` y no `labelSmall`: la procedencia y la fecha son las dos
+                        // líneas que más se leen para decidir, y en letra de etiqueta quedaban
+                        // demasiado pequeñas en un teléfono de gama baja.
+                        style = MaterialTheme.typography.bodySmall,
                         color = if (isHero) {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         } else {
@@ -251,7 +254,7 @@ fun RateCard(
                             if (isStale) stringResource(R.string.rate_stale_warning) else null,
                         ).joinToString(separator = " · "),
                         modifier = Modifier.fillMaxWidth(),
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.bodySmall,
                         color = if (isStale) {
                             MaterialTheme.colorScheme.tertiary
                         } else if (isHero) {

@@ -29,13 +29,24 @@ interface RateDao {
     @Upsert
     suspend fun upsertCurrentRates(rates: List<CurrentRateEntity>)
 
-    /** Último cierre anterior a hoy para una fuente: alimenta la flecha de tendencia. */
+    /**
+     * Todos los cierres anteriores a [epochDay], uno por fuente (el más reciente de cada una).
+     *
+     * Una consulta en lugar de una por fuente: la sincronización necesita la tendencia de todas
+     * las tasas a la vez, y antes eran hasta cuatro `SELECT` pequeños por pasada. La
+     * subconsulta correlacionada resuelve por la clave primaria `(source, epoch_day)`.
+     */
     @Query(
-        "SELECT * FROM ${RateHistoryEntity.TABLE_NAME} " +
-            "WHERE source = :source AND epoch_day < :epochDay " +
-            "ORDER BY epoch_day DESC LIMIT 1",
+        "SELECT * FROM ${RateHistoryEntity.TABLE_NAME} WHERE epoch_day = (" +
+            "SELECT MAX(previo.epoch_day) FROM ${RateHistoryEntity.TABLE_NAME} AS previo " +
+            "WHERE previo.source = ${RateHistoryEntity.TABLE_NAME}.source " +
+            "AND previo.epoch_day < :epochDay)",
     )
-    suspend fun previousClose(source: String, epochDay: Long): RateHistoryEntity?
+    suspend fun previousCloses(epochDay: Long): List<RateHistoryEntity>
+
+    /** Todas las tasas vigentes: respaldo del cierre anterior en una sola lectura. */
+    @Query("SELECT * FROM ${CurrentRateEntity.TABLE_NAME}")
+    suspend fun currentRates(): List<CurrentRateEntity>
 
     /**
      * Escribe (o corrige) el cierre del día en curso. Idempotente por `(source, epoch_day)`.

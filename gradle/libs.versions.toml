@@ -7,23 +7,26 @@
 
 [versions]
 agp = "9.6.0-alpha07"                       # AGP 9 = Kotlin integrado + DSL nuevo
-kotlin = "2.4.20"                   # última estable (y compilador de Compose = misma versión)
+# 2.5.0: Hilt 2.61 (la última publicada) arrastra `kotlin-metadata-jvm` 2.3.21, que no lee
+# metadatos 2.5.0. El build raíz adelanta esa librería en los classpaths de procesadores
+# (mismo artefacto, API estable), que es lo que permite usar esta versión sin esperar a Hilt.
+kotlin = "2.5.0"
 ksp = "2.3.12"                      # KSP2: ya no depende de la versión del compilador de Kotlin
-composeBom = "2026.09.00"
-hilt = "2.60.1"                     # >= 2.59 requerido para AGP 9
+composeBom = "2026.12.00"            # exige compileSdk 37.1 (compileSdkMinor = 1)
+hilt = "2.61"                       # >= 2.59 requerido para AGP 9
 androidxHilt = "1.4.0"
 room = "2.8.5"
 retrofit = "3.0.0"
-okhttp = "5.5.0"
-kotlinxSerialization = "1.11.0"
+okhttp = "5.5.1"
+kotlinxSerialization = "1.13.0"
 coroutines = "1.11.0"
-lifecycle = "2.11.0"
+lifecycle = "2.11.1"
 activityCompose = "1.13.0"
-navigation3 = "1.2.0"               # Navigation 3 estable
-lifecycleViewmodelNav3 = "2.11.0"  # add-on: ViewModelStoreOwner por NavEntry
-datastore = "1.2.0"
+navigation3 = "1.2.2"               # Navigation 3 estable
+lifecycleViewmodelNav3 = "2.11.1"  # add-on: ViewModelStoreOwner por NavEntry
+datastore = "1.3.0"
 work = "2.12.0"
-coreKtx = "1.19.0"
+coreKtx = "1.19.1"
 splashscreen = "1.2.0"
 javaxInject = "1"
 junit = "4.13.2"

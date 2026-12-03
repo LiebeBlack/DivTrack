@@ -1,11 +1,13 @@
 package com.liebeblack.divtrack.data.provider
 
+import com.liebeblack.divtrack.core.common.error.DataError
 import com.liebeblack.divtrack.core.common.logging.Logger
 import com.liebeblack.divtrack.core.common.time.TimeProvider
 import com.liebeblack.divtrack.core.common.utils.AppConstants
 import com.liebeblack.divtrack.core.common.utils.SourceKeys
 import com.liebeblack.divtrack.core.network.error.NetworkErrorMapper
 import com.liebeblack.divtrack.core.network.model.RemoteRate
+import com.liebeblack.divtrack.core.network.model.RemoteRateSet
 import com.liebeblack.divtrack.core.network.provider.RateProvider
 import com.liebeblack.divtrack.domain.model.ProviderDiagnostics
 import com.liebeblack.divtrack.domain.model.ProviderFailure
@@ -15,6 +17,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 
 /**
@@ -72,6 +75,16 @@ class ProviderRegistry @Inject constructor(
     private val orderedProviders: List<RateProvider> = providers.sortedBy { it.priority }
 
     /**
+     * Fuentes de referencia por proveedor (ADR 40), calculadas una sola vez.
+     *
+     * Antes cada tasa de cada proveedor escaneaba la lista de proveedores para saber si su
+     * fuente era autoritativa: decenas de escaneos por pasada para un dato que no cambia en
+     * caliente.
+     */
+    private val authoritativeSourcesByProvider: Map<String, Set<String>> =
+        orderedProviders.associate { provider -> provider.id to provider.authoritativeSources }
+
+    /**
      * Circuito abierto por proveedor: instante (ms) hasta el cual NO se le consulta.
      *
      * `ConcurrentHashMap` y no `HashMap`: esta tabla la escribe la pasada de sincronización
@@ -94,9 +107,7 @@ class ProviderRegistry @Inject constructor(
     suspend fun testAll(preferredProviderId: String? = null): ProviderDiagnostics =
         coroutineScope {
             val order = orderFor(preferredProviderId)
-            val statuses = order.map { provider ->
-                async { probe(provider) }
-            }.map { it.await() }
+            val statuses = order.map { provider -> async { probe(provider) } }.awaitAll()
 
             // Cierra circuitos de los que respondieron bien (recuperación del breaker).
             statuses.filter { it.isOk }.forEach { markSuccess(it.providerId) }
@@ -132,56 +143,133 @@ class ProviderRegistry @Inject constructor(
 
     private suspend fun fetchWithOrder(order: List<RateProvider>): ProviderFetchOutcome =
         coroutineScope {
-            val nowMillis = timeProvider.nowMillis()
-            val resolved = LinkedHashMap<String, ResolvedRate>()
-            val providerIds = mutableListOf<String>()
-            val failures = mutableListOf<ProviderFailure>()
-            var fetchedAtMillis = 0L
+            if (order.isEmpty()) {
+                return@coroutineScope ProviderFetchOutcome(
+                    rates = emptyList(),
+                    providerIds = emptyList(),
+                    failures = emptyList(),
+                    fetchedAtMillis = 0L,
+                )
+            }
 
-            for (provider in order) {
-                // Si ya tenemos todas las tasas frescas, no seguir con el resto
-                if (!needsMoreData(resolved, nowMillis)) break
+            val pass = PassAccumulator(timeProvider.nowMillis())
 
-                val outcome = fetchSafely { provider.fetchLatest() }
-                outcome.onSuccess { remoteSet ->
-                    fetchedAtMillis = maxOf(fetchedAtMillis, remoteSet.fetchedAtMillis)
-                    if (remoteSet.rates.isNotEmpty()) markSuccess(provider.id)
+            // El titular va solo: si con él ya están las tasas frescas, el resto no se consulta
+            // (ni se gasta radio ni se despierta a un proveedor de cola).
+            pass.collect(order.first())
 
-                    var contributed = false
-                    remoteSet.rates.forEach { rate ->
-                        if (rate.sourceKey !in SourceKeys.all) return@forEach
-
-                        val candidate = rate.withTrustedTimestamp(nowMillis)
-                        val current = resolved[candidate.sourceKey]
-                        val wins = when {
-                            current == null -> true
-                            isAuthoritativeSource(provider.id, candidate.sourceKey) &&
-                                !isAuthoritativeSource(current.providerId, candidate.sourceKey) -> true
-                            isAuthoritativeSource(current.providerId, candidate.sourceKey) -> false
-                            else -> isNewer(candidate.updatedAtMillis, current.rate.updatedAtMillis) ||
-                                acceptsUnstamped(candidate, current, nowMillis)
-                        }
-                        if (wins) {
-                            resolved[candidate.sourceKey] = ResolvedRate(rate = candidate, providerId = provider.id)
-                            contributed = true
-                        }
-                    }
-                    if (contributed) providerIds += provider.id
+            if (!pass.isSatisfied()) {
+                // El relevo va EN PARALELO. Secuencialmente, el tiempo total era la suma de los
+                // timeouts: con `callTimeout` de 10 s y varias fuentes la pasada rozaba el
+                // límite global de 15 s y descartaba tasas que ya habían llegado. Los `await`
+                // se consumen en orden de prioridad, así que el merge decide exactamente igual
+                // que con la cola: el paralelismo cambia cómo se pide, no cómo se resuelve.
+                val pending = order.drop(1).map { provider ->
+                    provider to async { fetchSafely { provider.fetchLatest() } }
                 }
-                .onFailure { throwable ->
-                    markFailure(provider.id)
-                    failures += ProviderFailure(providerId = provider.id, error = errorMapper.map(throwable))
-                    logger.warn(TAG, "Proveedor ${provider.id} falló: ${throwable.message}", throwable)
+                for ((provider, deferred) in pending) {
+                    if (pass.isSatisfied()) {
+                        // Ya no hace falta nadie más: se cancela lo que siga en vuelo en vez de
+                        // esperar a que caduque por su cuenta.
+                        pending.forEach { (_, other) -> other.cancel() }
+                        break
+                    }
+                    pass.record(provider, deferred.await())
                 }
             }
 
-            ProviderFetchOutcome(
-                rates = resolved.values.toList(),
-                providerIds = providerIds.toList(),
-                failures = failures.toList(),
-                fetchedAtMillis = fetchedAtMillis,
-            )
+            pass.toOutcome()
         }
+
+    /**
+     * Acumulador de una pasada: resolución por tasa, procedencia y fallos.
+     *
+     * Vive en una clase (y no en variables locales del bucle) porque la pasada tiene ahora dos
+     * fases —titular y relevo en paralelo— y ambas escriben el mismo estado.
+     */
+    private inner class PassAccumulator(private val nowMillis: Long) {
+
+        private val resolved = LinkedHashMap<String, ResolvedRate>()
+        private val providerIds = mutableListOf<String>()
+        private val failures = mutableListOf<ProviderFailure>()
+        private var fetchedAtMillis = 0L
+
+        /** Consulta al proveedor y acumula lo que traiga (o su fallo). Nunca lanza. */
+        suspend fun collect(provider: RateProvider) {
+            record(provider, fetchSafely { provider.fetchLatest() })
+        }
+
+        fun record(provider: RateProvider, outcome: kotlin.Result<RemoteRateSet>) {
+            outcome
+                .onSuccess { remoteSet ->
+                    // Un proveedor puede responder 200 con un JSON válido y sin ninguna tasa que
+                    // la app sepa usar (envoltorio de error, clave de fuente rara, valor 0).
+                    // Antes eso no era éxito ni fallo: el proveedor desaparecía de la pasada
+                    // sin aportar razón, y si fallaban todos la UI solo podía decir "no
+                    // respondieron" (los KDoc de los cuatro proveedores prometen justo lo
+                    // contrario: "el registro lo cuenta como fallo de este proveedor").
+                    if (remoteSet.rates.none { rate -> rate.sourceKey in SourceKeys.all }) {
+                        markFailure(provider.id)
+                        failures += ProviderFailure(
+                            providerId = provider.id,
+                            error = DataError.Parse(
+                                message = "El proveedor respondió sin tasas utilizables",
+                            ),
+                        )
+                        logger.warn(TAG, "Proveedor ${provider.id} respondió sin tasas utilizables")
+                        return@onSuccess
+                    }
+                    merge(provider, remoteSet)
+                }
+                .onFailure { throwable ->
+                    markFailure(provider.id)
+                    failures += ProviderFailure(
+                        providerId = provider.id,
+                        error = errorMapper.map(throwable),
+                    )
+                    logger.warn(TAG, "Proveedor ${provider.id} falló: ${throwable.message}", throwable)
+                }
+        }
+
+        /** `true` cuando ya no tiene sentido gastar otro proveedor. */
+        fun isSatisfied(): Boolean = !needsMoreData(resolved, nowMillis)
+
+        fun toOutcome(): ProviderFetchOutcome = ProviderFetchOutcome(
+            rates = resolved.values.toList(),
+            providerIds = providerIds.toList(),
+            failures = failures.toList(),
+            fetchedAtMillis = fetchedAtMillis,
+        )
+
+        private fun merge(provider: RateProvider, remoteSet: RemoteRateSet) {
+            fetchedAtMillis = maxOf(fetchedAtMillis, remoteSet.fetchedAtMillis)
+            if (remoteSet.rates.isNotEmpty()) markSuccess(provider.id)
+
+            var contributed = false
+            remoteSet.rates.forEach { rate ->
+                if (rate.sourceKey !in SourceKeys.all) return@forEach
+
+                val candidate = rate.withTrustedTimestamp(nowMillis)
+                val current = resolved[candidate.sourceKey]
+                val wins = when {
+                    current == null -> true
+                    isAuthoritativeSource(provider.id, candidate.sourceKey) &&
+                        !isAuthoritativeSource(current.providerId, candidate.sourceKey) -> true
+                    isAuthoritativeSource(current.providerId, candidate.sourceKey) -> false
+                    else -> isNewer(candidate.updatedAtMillis, current.rate.updatedAtMillis) ||
+                        acceptsUnstamped(candidate, current, nowMillis)
+                }
+                if (wins) {
+                    resolved[candidate.sourceKey] = ResolvedRate(
+                        rate = candidate,
+                        providerId = provider.id,
+                    )
+                    contributed = true
+                }
+            }
+            if (contributed) providerIds += provider.id
+        }
+    }
 
     /** Sondeo de un proveedor para el diagnóstico: cómo quedó, qué trajo y de cuándo. */
     private suspend fun probe(provider: RateProvider): ProviderStatus {
@@ -232,9 +320,7 @@ class ProviderRegistry @Inject constructor(
 
     /** `true` si [providerId] es la referencia declarada de [sourceKey] (ADR 40). */
     private fun isAuthoritativeSource(providerId: String, sourceKey: String): Boolean =
-        orderedProviders.firstOrNull { it.id == providerId }
-            ?.authoritativeSources
-            ?.contains(sourceKey) == true
+        authoritativeSourcesByProvider[providerId]?.contains(sourceKey) == true
 
     /**
      * `true` cuando el recién llegado sirve aunque no traiga hora.
