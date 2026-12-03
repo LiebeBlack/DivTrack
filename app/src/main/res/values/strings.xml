@@ -11,6 +11,20 @@
     <string name="widget_refresh">Actualizar</string>
     <string name="widget_updated">Comprobado: %1$s</string>
     <string name="widget_no_data">Sin datos</string>
+    <!-- Unidad de la cifra en los tres widgets: no se escribe en Kotlin. -->
+    <string name="widget_rate_format">%1$s Bs/USD</string>
+
+    <!-- Widget minimal -->
+    <string name="widget_minimal_description">Solo la cifra del dólar oficial y cuándo se comprobó</string>
+
+    <!-- Widget detallado -->
+    <string name="widget_detail_description">Oficial, paralelo y brecha, con la hora de la última comprobación</string>
+    <string name="widget_detail_title">Tasas</string>
+    <string name="widget_detail_official">Oficial</string>
+    <string name="widget_detail_parallel">Paralelo</string>
+    <string name="widget_detail_spread">Brecha %1$s</string>
+    <!-- Texto por defecto de la píldora; en ejecución se sustituye por el porcentaje. -->
+    <string name="widget_detail_spread_placeholder">Brecha</string>
 
     <!--
       Textos de la notificación persistente (viven en :app porque usa nonTransitiveRClass=true).

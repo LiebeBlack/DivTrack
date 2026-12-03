@@ -10,4 +10,15 @@
     <color name="widget_text_secondary">#FFB0C0B6</color>
     <color name="widget_button_background">#FF008F5B</color>
     <color name="widget_button_text">#FFF5F8FB</color>
+
+    <!-- Widget minimal: superficie translúcida sobre el fondo oscuro -->
+    <color name="widget_minimal_background">#E60D2118</color>
+
+    <!-- Widget detallado: verde profundo, con borde más marcado que en claro -->
+    <color name="widget_detail_background">#FF10231A</color>
+    <color name="widget_detail_border">#FF1C3D2C</color>
+    <color name="widget_detail_text_primary">#FFF5F8FB</color>
+    <color name="widget_detail_text_secondary">#FFB0C0B6</color>
+    <color name="widget_chip_background">#33008F5B</color>
+    <color name="widget_chip_text">#FF9FE7C3</color>
 </resources>

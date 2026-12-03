@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Widget minimal: 2x2 por defecto, con el mínimo de 110x110 dp de Android 12.
+
+  `updatePeriodMillis=0` a propósito: el proveedor se repinta desde Room (y desde el worker de
+  3 horas), no con el latido del sistema. Un periodo aquí solo añadiría despertares sin dato
+  nuevo, porque la tasa no cambia cada 30 minutos.
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="110dp"
+    android:minHeight="110dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/widget_minimal"
+    android:previewLayout="@layout/widget_minimal"
+    android:description="@string/widget_minimal_description"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />

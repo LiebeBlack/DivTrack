@@ -31,6 +31,13 @@ abstract class BaseRateWidget : AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         appWidgetIds.forEach { widgetId -> render(context, appWidgetManager, widgetId) }
+
+        // Un widget recién añadido pintaría «Sin datos» hasta que el trabajo periódico de tres
+        // horas encontrara red. Si la caché está vacía, se pide una pasada ya; si tiene datos,
+        // no se toca la red (el repintado es gratis).
+        if (!WidgetDataManager.getInstance(context).read().hasCheckedAt) {
+            RateWidgetWorker.enqueueUpdate(context)
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {

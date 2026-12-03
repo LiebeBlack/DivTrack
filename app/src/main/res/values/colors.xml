@@ -13,4 +13,15 @@
     <color name="widget_text_secondary">#FF5A6575</color>
     <color name="widget_button_background">#FF006B46</color>
     <color name="widget_button_text">#FFFFFFFF</color>
+
+    <!-- Widget minimal: superficie translúcida, sin borde, para no tapar el fondo -->
+    <color name="widget_minimal_background">#E6FAF9F6</color>
+
+    <!-- Widget detallado: tarjeta tonal distinta del clásico -->
+    <color name="widget_detail_background">#FFF1F7F3</color>
+    <color name="widget_detail_border">#331F2923</color>
+    <color name="widget_detail_text_primary">#FF1F2923</color>
+    <color name="widget_detail_text_secondary">#FF5A6575</color>
+    <color name="widget_chip_background">#1F006B46</color>
+    <color name="widget_chip_text">#FF004D33</color>
 </resources>

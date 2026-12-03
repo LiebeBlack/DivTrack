@@ -146,7 +146,10 @@
                 android:value="Muestra las tasas de cambio vigentes en una notificación persistente" />
         </service>
 
-        <!-- Widget de tasas de cambio -->
+        <!--
+          Widgets de tasas de cambio. Los tres comparten el worker y la caché: cada uno solo
+          cambia el layout (clásico 4x2, minimal 2x2, detallado 4x3 con paralelo y brecha).
+        -->
         <receiver
             android:name=".widget.RateWidgetProvider"
             android:exported="true"
@@ -157,6 +160,30 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/rate_widget_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.MinimalRateWidgetProvider"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rate_widget_minimal_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DetailRateWidgetProvider"
+            android:exported="true"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/rate_widget_detail_info" />
         </receiver>
 
     </application>

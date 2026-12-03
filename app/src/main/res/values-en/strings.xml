@@ -11,6 +11,16 @@
     <string name="widget_refresh">Refresh</string>
     <string name="widget_updated">Checked: %1$s</string>
     <string name="widget_no_data">No data</string>
+    <string name="widget_rate_format">%1$s Bs/USD</string>
+
+    <string name="widget_minimal_description">Just the official dollar rate and when it was checked</string>
+
+    <string name="widget_detail_description">Official, parallel and spread, with the last check time</string>
+    <string name="widget_detail_title">Rates</string>
+    <string name="widget_detail_official">Official</string>
+    <string name="widget_detail_parallel">Parallel</string>
+    <string name="widget_detail_spread">Spread %1$s</string>
+    <string name="widget_detail_spread_placeholder">Spread</string>
 
     <!-- Persistent notification texts -->
     <string name="notification_channel_name">Exchange rates</string>
